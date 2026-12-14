@@ -1,0 +1,144 @@
+import Foundation
+import SQLite3
+
+public struct HistoryError: LocalizedError {
+    public let errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
+/// Single-writer store. Every heartbeat commits independently so a crash can
+/// lose the current sample but cannot extend a session across a relaunch.
+public final class History {
+    private let db: OpaquePointer
+    private var tail: Block?
+
+    public init(path: String) throws {
+        var connection: OpaquePointer?
+        guard sqlite3_open(path, &connection) == SQLITE_OK, let connection else {
+            sqlite3_close(connection)
+            throw HistoryError("Impossible d’ouvrir la base de données.")
+        }
+        db = connection
+        sqlite3_busy_timeout(db, 1500)
+        try execute("PRAGMA secure_delete=ON")
+        try execute("""
+            CREATE TABLE IF NOT EXISTS blocks(
+              id INTEGER PRIMARY KEY, start REAL NOT NULL, end REAL NOT NULL CHECK(end > start),
+              app TEXT NOT NULL, bundle TEXT NOT NULL, domain TEXT NOT NULL, project TEXT NOT NULL
+            )
+            """)
+        try execute("CREATE INDEX IF NOT EXISTS by_end ON blocks(end)")
+        try execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    }
+
+    deinit { sqlite3_close(db) }
+
+    private var error: HistoryError { HistoryError(String(cString: sqlite3_errmsg(db))) }
+
+    private enum Param { case text(String), time(Date), id(Int64) }
+
+    private func execute(_ sql: String, _ params: [Param] = [], row: (OpaquePointer) -> Void = { _ in }) throws {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw error }
+        defer { sqlite3_finalize(statement) }
+        for (offset, param) in params.enumerated() {
+            let index = Int32(offset + 1)
+            let status: Int32
+            switch param {
+            case .text(let value):
+                status = sqlite3_bind_text(statement, index, value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+            case .time(let value): status = sqlite3_bind_double(statement, index, value.timeIntervalSince1970)
+            case .id(let value): status = sqlite3_bind_int64(statement, index, value)
+            }
+            guard status == SQLITE_OK else { throw error }
+        }
+        while true {
+            switch sqlite3_step(statement) {
+            case SQLITE_ROW: row(statement)
+            case SQLITE_DONE: return
+            default: throw error
+            }
+        }
+    }
+
+    public func append(_ block: Block, calendar: Calendar = .current) throws {
+        guard block.seconds > 0 else { return }
+        if let midnight = calendar.dateInterval(of: .day, for: block.start)?.end, midnight < block.end {
+            var first = block, second = block
+            first.end = midnight
+            second.start = midnight
+            try append(first, calendar: calendar)
+            try append(second, calendar: calendar)
+            return
+        }
+        if let previous = tail, previous.end == block.start, previous.activity == block.activity,
+           calendar.isDate(previous.start, inSameDayAs: block.start) {
+            try execute("UPDATE blocks SET end=? WHERE id=?", [.time(block.end), .id(previous.id)])
+            tail?.end = block.end
+        } else {
+            let a = block.activity
+            try execute("INSERT INTO blocks(start,end,app,bundle,domain,project) VALUES(?,?,?,?,?,?)",
+                        [.time(block.start), .time(block.end), .text(a.app), .text(a.bundle), .text(a.domain), .text(a.project)])
+            tail = Block(id: sqlite3_last_insert_rowid(db), start: block.start, end: block.end, activity: a)
+        }
+    }
+
+    public func blocks(in range: DateInterval) throws -> [Block] {
+        var blocks: [Block] = []
+        try execute("SELECT id,start,end,app,bundle,domain,project FROM blocks WHERE end>? AND start<? ORDER BY start,id",
+                    [.time(range.start), .time(range.end)]) { s in
+            func text(_ index: Int32) -> String { String(cString: sqlite3_column_text(s, index)) }
+            func date(_ index: Int32) -> Date { Date(timeIntervalSince1970: sqlite3_column_double(s, index)) }
+            let activity = Activity(app: text(3), bundle: text(4), domain: text(5), project: text(6))
+            if let b = Block(id: sqlite3_column_int64(s, 0), start: date(1), end: date(2), activity: activity).clipped(to: range) {
+                blocks.append(b)
+            }
+        }
+        return blocks
+    }
+
+    public func hasActivity() throws -> Bool {
+        var found = false
+        try execute("SELECT 1 FROM blocks LIMIT 1") { _ in found = true }
+        return found
+    }
+
+    public func assign(_ id: Int64, project: String) throws {
+        try assign([id], project: project)
+    }
+
+    public func assign(_ ids: [Int64], project: String) throws {
+        guard !ids.isEmpty else { return }
+        try execute("BEGIN IMMEDIATE")
+        do {
+            for id in ids {
+                try execute("UPDATE blocks SET project=? WHERE id=?", [.text(project), .id(id)])
+                guard sqlite3_changes(db) == 1 else { throw HistoryError("Activité introuvable.") }
+            }
+            try execute("COMMIT")
+            if let tail, ids.contains(tail.id) { self.tail = nil }
+        } catch {
+            try? execute("ROLLBACK")
+            throw error
+        }
+    }
+
+    public func clear() throws {
+        try execute("DELETE FROM blocks")
+        tail = nil
+    }
+
+    public func save<T: Encodable>(_ settings: T) throws {
+        let string = String(decoding: try JSONEncoder().encode(settings), as: UTF8.self)
+        try execute("INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)", [.text(string)])
+    }
+
+    public func load<T: Decodable>(_ type: T.Type) throws -> T? {
+        var json: String?
+        try execute("SELECT value FROM settings WHERE key='preferences'") { s in
+            json = String(cString: sqlite3_column_text(s, 0))
+        }
+        guard let json else { return nil }
+        return try JSONDecoder().decode(type, from: Data(json.utf8))
+    }
+}
