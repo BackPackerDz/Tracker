@@ -1,4 +1,4 @@
-name: Tests macOS
+name: macOS tests
 
 on:
   push:
@@ -11,17 +11,17 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Swift et Xcode
+      - name: Show Swift and Xcode versions
         run: |
           swift --version
           xcodebuild -version
-      - name: Tests
+      - name: Run Swift tests
         run: swift test
-      - name: Construction et vérification du paquet macOS
+      - name: Build and verify the macOS app
         run: ./scripts/build.sh

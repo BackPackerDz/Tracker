@@ -1,15 +1,46 @@
-# Tracker pour macOS
+# Tracker for macOS
 
-[![Tests macOS](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml/badge.svg)](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml)
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![macOS tests](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml/badge.svg)](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Tracker affiche le temps passé dans chaque application et permet de le répartir entre vos projets. Il fonctionne sur le Mac, sans compte et sans service distant.
+Tracker shows where your time went. It follows the active app, groups activity into a timeline, and lets you assign blocks of time to projects. Everything stays on your Mac. No account or server is required.
 
-![Journée de démonstration dans Tracker](docs/jour.png)
+**[Download for Apple Silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.1.0/Tracker-0.1.0-macOS-arm64.zip)** · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.1.0) · [Build from source](#build-from-source)
 
-## Essayer Tracker
+![Day view showing 6 hours and 47 minutes of activity, a project breakdown, and a selected GitHub entry](docs/day.png)
 
-La compilation nécessite macOS 14 ou une version ultérieure et une version récente de Xcode. La version locale a été vérifiée sur Apple Silicon avec Xcode 26.6. Le paquet Swift ne dépend d’aucune bibliothèque externe.
+*The screenshots use sample data and English labels. The current app interface is in French.*
+
+## Get started
+
+Tracker requires macOS 14 or later. The preview build is signed locally and has not been notarized by Apple. If macOS blocks the download, you can [build it locally](#build-from-source).
+
+1. **Try the demo.** Choose the first button on the welcome screen to explore a sample week. Changes in the demo disappear when you exit.
+2. **Start tracking.** Use the play button, switch to another app for a few seconds, then return to Tracker. It ignores its own window. Press ⇧⌘T in Tracker to pause or resume.
+3. **Assign time.** Select a block or an activity log entry and choose a project. Drag across the timeline to assign several blocks at once. Keys 1–5 select the first five projects. Gaps between blocks never count toward a project.
+4. **Automate future entries.** In Settings, create a rule for an app, domain, or window title keyword. Exclusions take precedence, followed by title, domain, and app matches. The newest rule wins within each category.
+5. **Take a break.** Start a focus or break timer from the toolbar or menu bar. Breaks pause tracking. Enable notifications if you want reminders while Tracker is in the background.
+
+Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Every launch starts paused.
+
+## Review your week
+
+Switch between projects and apps to see how you split your time. Select a day to inspect individual entries.
+
+![Dark mode week view with daily totals and the time spent in each app or website](docs/week.png)
+
+## Privacy
+
+- **Default capture** records app names, bundle identifiers, times, and projects. Tracker takes no screenshots and records no keystrokes. It pauses after five minutes of inactivity by default. The time before that threshold counts as active.
+- **Chrome domains** are optional and require macOS Automation permission. Tracker reads the active URL in a normal window and keeps only the domain. In this mode it skips private windows and internal pages. When disabled, Chrome is counted as an app regardless of window type.
+- **Window title rules** require Accessibility permission. Matching happens in memory. Tracker saves the keywords you configure and discards window titles. Chrome also requires domain tracking for title rules. Other browsers do not distinguish private windows, so exclude those apps if needed.
+- **Local storage** uses SQLite at `~/Library/Application Support/Tracker/history.sqlite`. Tracker does not separately encrypt the database. You can clear activity from the Privacy section of Settings at any time. This keeps your projects and rules.
+
+Times are estimates. Tracker checks for app switches and samples the foreground app every three seconds, or once a second during a timer. Brief tab changes may be missed. Hatched gaps indicate time without tracking.
+
+## Build from source
+
+Use a recent version of Xcode. The Swift package has no external dependencies. Local testing used Xcode 26.6 on Apple Silicon.
 
 ```sh
 git clone https://github.com/BackPackerDz/Tracker.git
@@ -18,27 +49,9 @@ cd Tracker
 open build/Tracker.app
 ```
 
-Le script crée un paquet pour l’architecture du Mac, génère son icône et applique une signature locale ad hoc. Pour travailler dans Xcode, ouvrez `Package.swift`. Utilisez le paquet `.app` pour les notifications et l’accès facultatif à Chrome.
+The script builds for the current Mac, generates the icon, and signs the app locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications and optional Chrome access.
 
-1. Choisissez **Explorer la démo** pour essayer une semaine fictive en mémoire. Vous pouvez y modifier les projets. En quittant la démo, vous retrouvez votre historique.
-2. Choisissez **Démarrer le suivi**, passez quelques secondes dans une autre application, puis revenez dans Tracker. Le suivi ignore sa propre fenêtre. Le raccourci ⇧⌘T dans Tracker permet de suspendre ou de reprendre le suivi.
-3. Cliquez sur un bloc ou une ligne du journal pour modifier son projet. Pour plusieurs activités, glissez sur la frise et choisissez un projet ou tapez un chiffre de 1 à 5. Les espaces entre les blocs ne sont pas facturés au projet.
-4. Sous **Réglages → Règles**, associez une app, un domaine ou un mot-clé de titre à un projet. Une règle s’applique aux activités futures. Les exclusions ont priorité, puis les titres, les domaines et les apps. À critère égal, la règle la plus récente gagne.
-5. Le minuteur permet de lancer une session de concentration ou une pause. La pause suspend le suivi. Autorisez les notifications pour recevoir un rappel lorsque Tracker est en arrière-plan.
-
-Fermer la fenêtre laisse Tracker disponible dans la barre des menus. Quitter l’application arrête le suivi. Chaque lancement commence en pause.
-
-[Voir la semaine en mode sombre](docs/semaine.png)
-
-## Confidentialité
-
-- **Par défaut**, seuls les horaires, les noms et identifiants d’applications et les projets sont enregistrés. Tracker ne réalise aucune capture d’écran et ne lit pas les touches frappées. Le délai d’inactivité par défaut est de cinq minutes. Il reste comptabilisé avant la suspension.
-- **Chrome en option** demande une autorisation macOS dans Automatisation. Tracker lit l’adresse de l’onglet actif d’une fenêtre normale et ne garde que le domaine. Ce mode ignore les fenêtres privées et les pages internes. Quand l’option est désactivée, le navigateur est compté comme une application, quel que soit le type de fenêtre.
-- **Titres en option** nécessite l’autorisation Accessibilité et une règle sur les titres. Le titre sert à la comparaison en mémoire. Le texte de vos règles est conservé. Pour Chrome, activez aussi les domaines. Les autres navigateurs ne sont pas distingués selon le type de fenêtre. Excluez ces applications si nécessaire.
-- **Stockage** dans `~/Library/Application Support/Tracker/history.sqlite`. SQLite n’est pas chiffré séparément par Tracker. L’historique est conservé jusqu’à son effacement dans **Réglages → Confidentialité**. Les projets et les règles sont conservés lors de cet effacement.
-- Les mesures sont des estimations. Les changements d’application déclenchent une observation et le suivi vérifie l’activité toutes les trois secondes, chaque seconde pendant un minuteur. Une courte transition d’onglet peut être omise. Les zones hachurées signalent du temps sans suivi.
-
-## Vérifier les modifications
+## Run the tests
 
 ```sh
 swift test
@@ -46,19 +59,19 @@ swift build
 .build/debug/Tracker --check-preview
 ```
 
-La dernière commande utilise des données fictives et écrit deux rendus dans `.build/`. GitHub Actions exécute les tests Swift et compile le paquet macOS à chaque modification proposée.
+The preview check renders two SwiftUI views with sample data in `.build/`. GitHub Actions runs the Swift tests and builds the app on macOS for pushes to main and pull requests.
 
-Deux vérifications locales supplémentaires sont disponibles.
+Two additional local checks are available.
 
-- `.build/debug/Tracker --check-tracking` nécessite un bureau déverrouillé et une autre application active. Il mesure quelques secondes au premier plan dans une base en mémoire, vérifie la pause puis efface les activités. Il n’affiche aucun nom d’application.
-- `.build/debug/Tracker --check-timer` laisse tourner une minute de concentration et une minute de pause, sans activer le suivi ni demander l’accès aux notifications.
+- `.build/debug/Tracker --check-tracking` requires an unlocked desktop with another app in the foreground. It samples a few seconds in memory, checks that pausing stops the clock, then clears the test data. It prints no app names.
+- `.build/debug/Tracker --check-timer` runs a one-minute focus timer followed by a one-minute break. It leaves tracking off and requests no notification permissions.
 
-Les calculs, les règles et SQLite sont dans `Sources/TrackerCore`. Les vues SwiftUI et les adaptateurs macOS sont dans `Sources/Tracker`.
+## Contributing
 
-## Contribuer
+Tracking logic, classification rules, and SQLite storage live in `Sources/TrackerCore`. SwiftUI views and macOS integrations live in `Sources/Tracker`.
 
-Pour signaler un problème, précisez votre version de macOS et les étapes pour le reproduire. Utilisez la démo pour vos captures. Ne joignez jamais de base personnelle, de titre de fenêtre ni d’historique de navigation.
+Include your macOS version and steps to reproduce a bug. Use the demo for screenshots. Keep personal databases, window titles, and browsing history out of reports.
 
-## Licence
+## License
 
-Tracker est publié sous [licence MIT](LICENSE).
+[MIT](LICENSE).
