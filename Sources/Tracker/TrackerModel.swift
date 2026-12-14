@@ -166,7 +166,7 @@ final class TrackerModel: NSObject {
 
     func startSession(_ kind: Session) {
         guard !sample else { return }
-        cancelSession()
+        cancelSession(resumeTracking: kind != .rest)
         if kind == .rest { finishInterval() }
         session = kind
         remaining = 60 * (kind == .focus ? preferences.focusMinutes : preferences.breakMinutes)
@@ -189,7 +189,8 @@ final class TrackerModel: NSObject {
         }
     }
 
-    func cancelSession() {
+    func cancelSession(resumeTracking: Bool = true) {
+        let wasResting = session == .rest
         if !sample, Bundle.main.bundleURL.pathExtension == "app" {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["session"])
         }
@@ -197,6 +198,8 @@ final class TrackerModel: NSObject {
         deadline = nil
         finished = nil
         remaining = 0
+        // Start a fresh interval now, even if tracking stops before the next heartbeat.
+        if wasResting && resumeTracking && running { tick() }
         updateTimer()
     }
 
@@ -293,7 +296,7 @@ final class TrackerModel: NSObject {
     @objc private func switched() { if running { tick() } }
     @objc private func quit() {
         if enabled { finishInterval() }
-        cancelSession()
+        cancelSession(resumeTracking: false)
     }
     @objc private func suspend(_ note: Notification) {
         if running { finishInterval() }

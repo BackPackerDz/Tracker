@@ -63,7 +63,7 @@ The preview check renders two SwiftUI views with sample data in `.build/`. GitHu
 
 Two additional local checks are available.
 
-- `.build/debug/Tracker --check-tracking` requires an unlocked desktop with another app in the foreground. It samples a few seconds in memory, checks that pausing stops the clock, then clears the test data. It prints no app names.
+- `.build/debug/Tracker --check-tracking` requires an unlocked desktop with another app in the foreground. It samples a few seconds in memory, checks that pausing stops the clock and ending a break resumes tracking immediately, then clears the test data. It prints no app names.
 - `.build/debug/Tracker --check-timer` runs a one-minute focus timer followed by a one-minute break. It leaves tracking off and requests no notification permissions.
 
 ## Contributing

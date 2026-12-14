@@ -1,23 +1,37 @@
 import SwiftUI
 import TrackerCore
 
+struct TimelineScale {
+    let interval: DateInterval
+    let step: TimeInterval
+
+    init(blocks: [Block], day: DateInterval) {
+        let start = (blocks.first?.start ?? day.start).timeIntervalSince(day.start)
+        let end = (blocks.last?.end ?? day.start).timeIntervalSince(day.start)
+        let steps: [TimeInterval] = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200]
+        let step = steps.first { ceil(end / $0) - floor(start / $0) <= 8 } ?? 10800
+        let aligned = floor(start / step) * step
+        let duration = min(day.duration, max(4 * step, ceil(end / step) * step - aligned))
+        // Shift the interval back near midnight so it stays on the selected day.
+        let offset = min(aligned, day.duration - duration)
+        self.interval = DateInterval(start: day.start + offset, duration: duration)
+        self.step = step
+    }
+
+    var ticks: [Date] {
+        stride(from: 0, through: interval.duration, by: step).map { interval.start + $0 }
+    }
+}
+
 struct DayTimeline: View {
     let model: TrackerModel
     @State private var pointer: CGFloat?
     @State private var dragIDs: [Int64] = []
 
-    private var bounds: DateInterval {
-        let first = model.blocks.first?.start ?? model.range.start
-        let from = Calendar.current.dateInterval(of: .hour, for: first)!.start
-        let end = model.blocks.last?.end ?? first
-        let hours = max(2, ceil(end.timeIntervalSince(from) / 3600))
-        return DateInterval(start: from, duration: hours * 3600)
-    }
-
     var body: some View {
-        let time = bounds
-        let hours = Int(time.duration / 3600)
         let entries = model.blocks
+        let scale = TimelineScale(blocks: entries, day: model.range)
+        let time = scale.interval
         let selection = model.selected
         let selectedIDs = Set(dragIDs.isEmpty ? model.selection : dragIDs)
         let keys = entries.map { Ink.key($0,model) }
@@ -62,13 +76,11 @@ struct DayTimeline: View {
                         }
                     }
                 }.frame(height: 74)
-                ForEach(0...hours, id: \.self) { i in
-                    if i == hours || (i % max(1, Int(ceil(CGFloat(hours) * 64 / width))) == 0 && (i == 0 || CGFloat(hours - i) / CGFloat(hours) * width > 40)) {
-                        let date = time.start + Double(i * 3600)
-                        Text(Fmt.clock(date))
-                            .font(.system(size: 11, design: .monospaced)).foregroundStyle(Ink.secondary)
-                            .position(x: min(max(18, x(date)), width - 18), y: 85)
-                    }
+                ForEach(scale.ticks, id: \.self) { date in
+                    let inset: CGFloat = scale.step < 60 ? 28 : 18
+                    Text(Fmt.clock(date, seconds: scale.step < 60))
+                        .font(.system(size: 11, design: .monospaced)).foregroundStyle(Ink.secondary)
+                        .position(x: min(max(inset, x(date)), width - inset), y: 85)
                 }
                 if let pointer, let b = hovered {
                     Text("\(Fmt.span(b))   ·   \(b.activity.source)   ·   \(Fmt.duration(b.seconds))")

@@ -93,7 +93,7 @@ struct Journal: View {
                                 model.selectedID = b.id
                             } label: {
                                 HStack(spacing: 10) {
-                                    Text(Fmt.date(b.start, model.period == .day ? "HH:mm" : "EEE HH:mm"))
+                                    Text(Fmt.clock(b.start, seconds: b.seconds < 60, weekday: model.period == .week))
                                         .font(.system(size: 12, design: .monospaced)).foregroundStyle(Ink.secondary)
                                     AppGlyph(activity: b.activity)
                                     Text(b.activity.source).lineLimit(1).truncationMode(.middle)

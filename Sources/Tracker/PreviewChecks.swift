@@ -7,6 +7,7 @@ import TrackerCore
 enum PreviewChecks {
     /// Explicit, short integration check. Read no titles or domains, write no rows to disk.
     static func checkTracking() {
+        precondition(Bundle.main.bundleURL.pathExtension != "app")
         _ = NSApplication.shared
         let tracker = TrackerModel(store: try! History(path: ":memory:"))
         precondition(tracker.blocks.isEmpty && !tracker.enabled)
@@ -21,9 +22,19 @@ enum PreviewChecks {
         precondition(tracker.blocks.allSatisfy { $0.activity.domain.isEmpty })
         RunLoop.main.run(until: Date() + 3.2)
         precondition(!tracker.enabled && Summary(tracker.blocks).active == captured)
+        tracker.toggleTracking()
+        tracker.startSession(.rest)
+        let beforeBreak = Summary(tracker.blocks).active
+        RunLoop.main.run(until: Date() + 1.2)
+        precondition(tracker.current == nil && Summary(tracker.blocks).active == beforeBreak)
+        tracker.cancelSession()
+        precondition(tracker.current != nil, "Activity must resume before the next heartbeat.")
+        RunLoop.main.run(until: Date() + 1)
+        tracker.toggleTracking()
+        precondition(Summary(tracker.blocks).active > beforeBreak)
         tracker.clear()
         precondition(tracker.blocks.isEmpty)
-        print("Captured \(Int(captured)) s in memory. Pause and deletion passed.")
+        print("Captured \(Int(captured)) s in memory. Pause, break cancellation and deletion passed.")
     }
 
     /// Exercise real run-loop timers from the bare debug binary without requesting notifications.

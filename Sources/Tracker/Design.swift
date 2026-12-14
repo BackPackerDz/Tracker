@@ -44,8 +44,14 @@ enum Fmt {
         f.dateFormat = format
         return f.string(from: date)
     }
-    static func clock(_ date: Date) -> String { self.date(date, "HH:mm") }
-    static func span(_ b: Block) -> String { clock(b.start) + " – " + clock(b.end) }
+    static func clock(_ date: Date, seconds: Bool = false, weekday: Bool = false) -> String {
+        self.date(date, (weekday ? "EEE " : "") + (seconds ? "HH:mm:ss" : "HH:mm"))
+    }
+    static func span(_ b: Block) -> String {
+        let start = clock(b.start, seconds: b.seconds < 60)
+        let end = clock(b.end, seconds: b.seconds < 60)
+        return start == end ? start : start + " – " + end
+    }
     @MainActor static func heading(_ model: TrackerModel) -> String {
         let range = model.range
         if model.period == .day {
