@@ -3,9 +3,9 @@
 [![macOS tests](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml/badge.svg)](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Tracker shows where your time went. It follows the active app, groups activity into a timeline, and lets you assign blocks of time to projects. Everything stays on your Mac. No account or server is required.
+Tracker shows where your time went. It follows the active app, groups activity into a timeline, and lets you assign blocks to projects. See when you had uninterrupted time, compare your week with the last one and get a summary on your Mac. No account or server is required.
 
-**[Download for Apple Silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.1.0/Tracker-0.1.0-macOS-arm64.zip)** · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.1.0) · [Build from source](#build-from-source)
+**[Download for Apple Silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.2.0/Tracker-0.2.0-macOS-arm64.zip)** · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.2.0) · [Build from source](#build-from-source)
 
 ![Day view showing 6 hours and 47 minutes of activity, a project breakdown, and a selected GitHub entry](docs/day.png)
 
@@ -21,7 +21,30 @@ Tracker requires macOS 14 or later. The preview build is signed locally and has 
 4. **Automate future entries.** In Settings, create a rule for an app, domain, or window title keyword. Exclusions take precedence, followed by title, domain, and app matches. The newest rule wins within each category.
 5. **Take a break.** Start a focus or break timer from the toolbar or menu bar. Breaks pause tracking. Enable notifications if you want reminders while Tracker is in the background.
 
-Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Every launch starts paused.
+Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launches start paused by default. When upgrading, quit the previous copy before opening the new one. Your existing history, projects and tracking rules stay on this Mac.
+
+## Understand your focus score
+
+Open **Analyse** for a day or week. Hover over a chart bar to see durations. Each comparison uses the entire preceding day or week, even when the selected period is still in progress.
+
+![Weekly insights with active time, distractions, deep work sessions and the previous week's totals](docs/comparison.png)
+
+Tracker estimates focus from the apps and domains you use. You can change a source’s category from the activity log. This updates past and future insights for that source without affecting its project. Choose **Auto** to undo a correction.
+
+- Development, writing, design and research count as focused time. Social media and entertainment count as distractions. Other categories are neutral.
+- Deep work is focused time in runs of at least 15 active minutes. Untracked gaps of up to 30 seconds can connect blocks, but never add time. Each run ends at midnight or when a different kind of activity starts.
+- Switching from at least one minute of focus to a neutral or distracting activity within 30 seconds counts as one interruption.
+- After 15 active minutes, the score out of 100 is 60% of the focused share plus 40% of the deep work share. An hour of focus with 30 minutes of deep work in a two-hour workday scores 40. This is a measure of app usage. It cannot tell whether a particular task was valuable.
+
+![Hourly focus, neutral activity and distractions with time by category](docs/insights.png)
+
+**Voir le bilan** shows a numerical summary. On compatible Macs with macOS 26 and Apple Intelligence available, you can request a French summary using the on-device model. It receives aggregate durations and counts only. Generated text may be inaccurate. The numerical summary works without AI.
+
+## Set a routine
+
+In **Réglages → Automatisation**, you can launch Tracker at login and separately choose manual tracking, tracking on launch or a weekly schedule. Keep the app running for schedules to work. Times are local. An overnight shift belongs to its starting weekday. A manual pause lasts until the next scheduled shift while the app stays open. Changing the schedule applies it immediately.
+
+Optional reminders suggest a break after 45 minutes of focus or a return to work after two minutes of distraction. Adjust either threshold in settings. They appear in Tracker and can use system notifications when permitted. They never block apps.
 
 ## Review your week
 
@@ -32,15 +55,16 @@ Switch between projects and apps to see how you split your time. Select a day to
 ## Privacy
 
 - **Default capture** records app names, bundle identifiers, times, and projects. Tracker takes no screenshots and records no keystrokes. It pauses after five minutes of inactivity by default. The time before that threshold counts as active.
-- **Chrome domains** are optional and require macOS Automation permission. Tracker reads the active URL in a normal window and keeps only the domain. In this mode it skips private windows and internal pages. When disabled, Chrome is counted as an app regardless of window type.
-- **Window title rules** require Accessibility permission. Matching happens in memory. Tracker saves the keywords you configure and discards window titles. Chrome also requires domain tracking for title rules. Other browsers do not distinguish private windows, so exclude those apps if needed.
-- **Local storage** uses SQLite at `~/Library/Application Support/Tracker/history.sqlite`. Tracker does not separately encrypt the database. You can clear activity from the Privacy section of Settings at any time. This keeps your projects and rules.
+- **Website tracking** is off by default and enabled per browser under **Confidentialité**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Only the domain is kept. When enabled, missing permissions or unavailable page metadata can leave gaps.
+- **Private browsing** requires care. With domains enabled, Chrome and Brave skip non-normal windows. Safari, Firefox and Arc may include private sites. Leave domains off to record only the browser app or exclude that browser entirely.
+- **Window title rules** require Accessibility. Matching happens in memory. Tracker saves your keywords and discards window titles. The five supported browsers also require domain tracking for title rules.
+- **Local storage** uses SQLite at `~/Library/Application Support/Tracker/history.sqlite`. Tracker does not separately encrypt the database. Clearing activity keeps settings, including projects, rules, schedules and category corrections that can identify apps or domains.
 
 Times are estimates. Tracker checks for app switches and samples the foreground app every three seconds, or once a second during a timer. Brief tab changes may be missed. Hatched gaps indicate time without tracking.
 
 ## Build from source
 
-Use a recent version of Xcode. The Swift package has no external dependencies. Local testing used Xcode 26.6 on Apple Silicon.
+Use a recent version of Xcode. Build with Xcode 26 or later for on-device AI support. The Swift package has no external dependencies. Local testing used Xcode 26.6 on Apple Silicon.
 
 ```sh
 git clone https://github.com/BackPackerDz/Tracker.git
@@ -49,7 +73,7 @@ cd Tracker
 open build/Tracker.app
 ```
 
-The script builds for the current Mac, generates the icon, and signs the app locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications and optional Chrome access.
+The script builds for the current Mac, generates the icon, and signs the app locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications, login items and optional browser access.
 
 ## Run the tests
 
@@ -59,12 +83,13 @@ swift build
 .build/debug/Tracker --check-preview
 ```
 
-The preview check renders two SwiftUI views with sample data in `.build/`. GitHub Actions runs the Swift tests and builds the app on macOS for pushes to main and pull requests.
+The preview check renders the activity log, insights and automation settings with sample data in `.build/`. GitHub Actions runs the Swift tests and builds the app on macOS for pushes to main and pull requests.
 
-Two additional local checks are available.
+Additional local checks are available.
 
 - `.build/debug/Tracker --check-tracking` requires an unlocked desktop with another app in the foreground. It samples a few seconds in memory, checks that pausing stops the clock and ending a break resumes tracking immediately, then clears the test data. It prints no app names.
 - `.build/debug/Tracker --check-timer` runs a one-minute focus timer followed by a one-minute break. It leaves tracking off and requests no notification permissions.
+- `.build/debug/Tracker --check-summary` checks the numerical summary and uses the on-device model when available, with sample data only.
 
 ## Contributing
 

@@ -9,11 +9,11 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Tracker.icns</string>
     <key>CFBundleDevelopmentRegion</key><string>fr</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>0.2.0</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Tracker utilise Chrome pour classer le temps par domaine lorsque cette option est activée. Les adresses complètes ne sont pas enregistrées.</string>
+    <string>Tracker lit le domaine de l’onglet actif uniquement dans les navigateurs activés. Les adresses complètes ne sont pas enregistrées.</string>
 </dict>
 </plist>

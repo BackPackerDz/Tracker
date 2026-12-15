@@ -10,23 +10,56 @@ struct Preferences: Codable {
     var rules: [Rule] = []
     var focusMinutes = 25
     var breakMinutes = 5
+    // Optional so that V1 JSON decodes without enabling new capture sources.
+    var additionalBrowsers: Set<Browser>?
+    var categories: [String: ActivityCategory]?
+    var schedule: WorkSchedule?
+    var trackAtLaunch: Bool?
+    var reminders: Bool?
+    var restAfterMinutes: Int?
+    var distractionMinutes: Int?
+
+    func domainsEnabled(for browser: Browser) -> Bool {
+        browser == .chrome ? chromeDomains : (additionalBrowsers?.contains(browser) ?? false)
+    }
+
+    mutating func setDomains(_ enabled: Bool, for browser: Browser) {
+        if browser == .chrome { chromeDomains = enabled; return }
+        var browsers = additionalBrowsers ?? []
+        if enabled { browsers.insert(browser) } else { browsers.remove(browser) }
+        additionalBrowsers = browsers
+    }
+}
+
+enum Browser: String, Codable, CaseIterable {
+    case chrome = "com.google.Chrome", safari = "com.apple.Safari", firefox = "org.mozilla.firefox"
+    case brave = "com.brave.Browser", arc = "company.thebrowser.Browser"
+
+    var name: String { self == .chrome ? "Google Chrome" : String(describing: self).capitalized }
+
+    var script: String? {
+        guard self != .firefox else { return nil }
+        let guardMode = self == .chrome || self == .brave
+            ? "if mode of currentWindow is not \"normal\" then return \"\"" : ""
+        let tab = self == .safari ? "current tab" : "active tab"
+        return """
+            with timeout of 1 second
+                tell application id "\(rawValue)"
+                    if it is not running then return ""
+                    if (count of windows) is 0 then return ""
+                    set currentWindow to front window
+                    \(guardMode)
+                    return URL of \(tab) of currentWindow
+                end tell
+            end timeout
+            """
+    }
 }
 
 /// On-device metadata only. Never serialize a title or a URL.
 @MainActor
 final class Capture {
-    static let chromeID = "com.google.Chrome"
-    private let chrome = NSAppleScript(source: """
-        with timeout of 1 second
-            tell application id "com.google.Chrome"
-                if it is not running then return ""
-                if (count of windows) is 0 then return ""
-                set currentWindow to front window
-                if mode of currentWindow is not "normal" then return ""
-                return URL of active tab of currentWindow
-            end tell
-        end timeout
-        """)
+    private var scripts: [Browser: NSAppleScript] = [:]
     private(set) var warning: String?
 
     static func requestAccessibility() {
@@ -49,19 +82,13 @@ final class Capture {
         let rules = preferences.rules
         guard Classification.classify(activity, rules: rules) != nil else { return nil }
         var title: String?
-        if bundle == Self.chromeID, preferences.chromeDomains {
-            var error: NSDictionary?
-            let value = chrome?.executeAndReturnError(&error).stringValue
-            if error != nil || value == nil {
-                warning = "Chrome inaccessible. Vérifiez Automatisation dans Réglages Système."
-                return nil
-            }
-            // Skip private windows and non-web pages, even if there is an app rule.
-            guard let value, let host = Classification.domain(from: value) else { return nil }
+        let browser = Browser(rawValue: bundle)
+        if let browser, preferences.domainsEnabled(for: browser) {
+            guard let host = domain(for: browser, pid: app.processIdentifier) else { return nil }
             activity.domain = host
         }
         if preferences.titleRules, rules.contains(where: { $0.field == .title }),
-           bundle != Self.chromeID || preferences.chromeDomains {
+           browser == nil || !activity.domain.isEmpty {
             if AXIsProcessTrusted() {
                 title = windowTitle(pid: app.processIdentifier)
             } else {
@@ -73,16 +100,72 @@ final class Capture {
         return Classification.classify(activity, title: title, rules: rules)
     }
 
-    private func windowTitle(pid: pid_t) -> String? {
+    private func domain(for browser: Browser, pid: pid_t) -> String? {
+        if browser == .firefox {
+            guard AXIsProcessTrusted(), let url = firefoxURL(pid: pid) else {
+                warning = "Page Firefox inaccessible. Vérifiez l’accès à Accessibilité ou désactivez les domaines Firefox."
+                return nil
+            }
+            return Classification.domain(from: url)
+        }
+        if scripts[browser] == nil, let source = browser.script {
+            scripts[browser] = NSAppleScript(source: source)
+        }
+        var error: NSDictionary?
+        let value = scripts[browser]?.executeAndReturnError(&error).stringValue
+        guard error == nil, let value else {
+            warning = "\(browser.name) inaccessible. Vérifiez Automatisation dans Réglages Système."
+            return nil
+        }
+        return Classification.domain(from: value)
+    }
+
+    private func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success else { return nil }
+        return value
+    }
+
+    private func element(_ name: String, of parent: AXUIElement) -> AXUIElement? {
+        guard let value = attribute(name, of: parent), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        return (value as! AXUIElement)
+    }
+
+    private func focusedWindow(pid: pid_t) -> AXUIElement? {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.2)
-        var window: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &window) == .success,
-              let window, CFGetTypeID(window) == AXUIElementGetTypeID() else { return nil }
-        let element = window as! AXUIElement
-        AXUIElementSetMessagingTimeout(element, 0.2)
-        var title: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXTitleAttribute as CFString, &title) == .success else { return nil }
-        return title as? String
+        guard let window = element(kAXFocusedWindowAttribute, of: app) else { return nil }
+        AXUIElementSetMessagingTimeout(window, 0.2)
+        return window
+    }
+
+    private func windowTitle(pid: pid_t) -> String? {
+        guard let window = focusedWindow(pid: pid) else { return nil }
+        return attribute(kAXTitleAttribute, of: window) as? String
+    }
+
+    // Firefox does not provide the Safari/Chromium scripting dictionary. Read
+    // only document metadata, never a text field, page contents or typed query.
+    private func firefoxURL(pid: pid_t) -> String? {
+        guard let window = focusedWindow(pid: pid) else { return nil }
+        if let document = attribute(kAXDocumentAttribute, of: window) as? String {
+            return document
+        }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.15)
+        var node = element(kAXFocusedUIElementAttribute, of: app)
+        var document: String?
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.15
+        for _ in 0..<32 {
+            guard let current = node, ProcessInfo.processInfo.systemUptime < deadline else { break }
+            if CFEqual(current, window) { return document }
+            AXUIElementSetMessagingTimeout(current, 0.1)
+            if attribute(kAXRoleAttribute, of: current) as? String == "AXWebArea",
+               let value = attribute(kAXURLAttribute, of: current) {
+                document = (value as? URL)?.absoluteString ?? (value as? String)
+            }
+            node = element(kAXParentAttribute, of: current)
+        }
+        return nil
     }
 }

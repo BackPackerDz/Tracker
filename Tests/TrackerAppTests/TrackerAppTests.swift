@@ -3,6 +3,66 @@ import TrackerCore
 @testable import Tracker
 
 final class TrackerAppTests: XCTestCase {
+    func testV1SettingsPreserveOptInsAndKeepNewSourcesOff() throws {
+        let json = #"{"projects":["Atlas"],"rules":[],"chromeDomains":true,"titleRules":false,"idleMinutes":3,"focusMinutes":35,"breakMinutes":7}"#
+        var settings = try JSONDecoder().decode(Preferences.self, from: Data(json.utf8))
+        XCTAssertEqual(settings.projects, ["Atlas"])
+        XCTAssertEqual(settings.focusMinutes, 35)
+        XCTAssertEqual(Browser.allCases.filter(settings.domainsEnabled), [.chrome])
+        XCTAssertNil(settings.schedule)
+        XCTAssertNil(settings.reminders)
+        XCTAssertNil(settings.trackAtLaunch)
+        settings.setDomains(true, for: .safari)
+        settings.setDomains(false, for: .chrome)
+        let db = try History(path: ":memory:")
+        try db.save(settings)
+        let stored = try XCTUnwrap(db.load(Preferences.self))
+        XCTAssertEqual(Browser.allCases.filter(stored.domainsEnabled), [.safari])
+    }
+
+    @MainActor
+    func testAutomaticStartAndManualPauseSurviveRegularPreferenceChanges() async throws {
+        let db = try History(path: ":memory:")
+        var prefs = Preferences()
+        prefs.trackAtLaunch = true
+        try db.save(prefs)
+        let model = TrackerModel(store: db)
+        XCTAssertTrue(model.enabled)
+        model.toggleTracking()
+        model.update { $0.focusMinutes = 40 }
+        XCTAssertFalse(model.enabled)
+        model.update { $0.schedule = WorkSchedule(weekdays: []) }
+        XCTAssertFalse(model.enabled)
+        model.update { $0.schedule = nil; $0.trackAtLaunch = false }
+        XCTAssertFalse(TrackerModel(store: db).enabled)
+    }
+
+    @MainActor
+    func testCategoriesPersistAndRecalculateBothWeeksWithoutEditingHistory() async throws {
+        let db = try History(path: ":memory:")
+        let start = Period.week.interval(for: Date()).start + 3600
+        let before = Calendar.current.date(byAdding: .day, value: -7, to: start)!
+        let activity = Activity(app: "ResearchTool", bundle: "example.test", domain: "example.test", project: "Private")
+        try db.append(Block(start: before, end: before + 900, activity: activity))
+        try db.append(Block(start: start, end: start + 1800, activity: activity))
+        let model = TrackerModel(store: db)
+        model.changePeriod(.week)
+        model.categorize(activity, as: .research)
+        let restored = TrackerModel(store: db)
+        restored.changePeriod(.week)
+        let current = Productivity(restored.blocks, overrides: restored.categories)
+        let previous = Productivity(restored.previousBlocks, overrides: restored.categories)
+        XCTAssertEqual(current.deepWork, 1800)
+        XCTAssertEqual(previous.deepWork, 900)
+        XCTAssertEqual(restored.blocks.first?.activity, activity)
+        let facts = LocalSummary(report: current, period: .week).facts
+        for term in [activity.app, activity.project, activity.domain] { XCTAssertFalse(facts.contains(term)) }
+        restored.categorize(activity, as: nil)
+        XCTAssertEqual(Productivity(restored.blocks, overrides: restored.categories).deepWork, 0)
+        restored.clear()
+        XCTAssertTrue(restored.previousBlocks.isEmpty)
+    }
+
     func testSixSecondActivityIsReadableOnTheTimelineAndInTheJournal() throws {
         let start = try XCTUnwrap(Calendar.current.date(from:
             DateComponents(year: 2026, month: 12, day: 14, hour: 18, minute: 1, second: 50)))

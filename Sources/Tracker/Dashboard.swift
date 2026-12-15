@@ -23,6 +23,17 @@ struct Dashboard: View {
                     }
                     Button("Fermer") { model.finished = nil }
                 }.padding(.vertical,10).padding(.horizontal,30).background(Ink.rail)
+            } else if let hint = model.suggestion {
+                HStack {
+                    Label(hint.message, systemImage: hint == .rest ? "cup.and.saucer" : "scope")
+                    Spacer()
+                    if hint == .rest {
+                        Button("Faire une pause") { model.startSession(.rest) }
+                    } else if model.session == nil {
+                        Button("Lancer Focus") { model.suggestion = nil; model.startSession(.focus) }
+                    }
+                    Button("Ignorer") { model.suggestion = nil }
+                }.padding(.vertical,10).padding(.horizontal,30).background(Ink.rail)
             }
             if model.showsWelcome {
                 welcome
@@ -113,6 +124,11 @@ struct Dashboard: View {
                 }.buttonStyle(.borderless).font(.system(size: 14,weight:.medium))
                 if !model.isToday { Button("Aujourd’hui") { model.navigate(to: Date()) } }
                 Spacer()
+                Picker("Vue", selection: Binding(get: { model.showInsights }, set: { model.showInsights = $0 })) {
+                    Text("Journal").tag(false)
+                    Text("Analyse").tag(true)
+                }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                Divider().frame(height: 16)
                 Picker("Période",selection: Binding(get:{model.period},set:model.changePeriod)) {
                     ForEach(Period.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
@@ -127,6 +143,8 @@ struct Dashboard: View {
                 } actions: {
                     if !model.isToday { Button("Aujourd’hui") { model.navigate(to: Date()) } }
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            } else if model.showInsights {
+                InsightsView(model: model).padding(.top, 18)
             } else {
                 if model.selection.isEmpty { metrics.padding(.top,20).padding(.bottom,12) }
                 else { SelectionBar(model: model).padding(.top,20).padding(.bottom,12) }

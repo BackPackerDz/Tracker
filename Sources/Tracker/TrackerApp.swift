@@ -5,6 +5,14 @@ import TrackerCore
 enum EntryPoint {
     static func main() {
         #if DEBUG
+        if CommandLine.arguments.contains("--check-summary") {
+            Task {
+                do { try await PreviewChecks.checkSummary(); exit(0) }
+                catch { print("Local summary failed", error); exit(1) }
+            }
+            RunLoop.main.run()
+            return
+        }
         if CommandLine.arguments.contains("--check-timer") {
             PreviewChecks.checkTimer()
             return
@@ -63,9 +71,14 @@ struct TrackerApp: App {
     }
 
     private func toggleExample() {
-        if example != nil { example = nil }
+        if example != nil {
+            example = nil
+            model.setDemoVisible(false)
+        }
         else {
+            guard !model.enabled else { return }
             if model.session != nil { model.cancelSession() }
+            model.setDemoVisible(true)
             example = TrackerModel(sample: true)
         }
     }
@@ -83,6 +96,10 @@ struct StatusMenu: View {
         }
         Divider()
         if !demo {
+            if let suggestion = model.suggestion {
+                Text(suggestion.message)
+                Button("Ignorer le rappel") { model.suggestion = nil }
+            }
             Button(model.enabled ? "Mettre en pause" : "Démarrer le suivi") { model.toggleTracking() }
             if model.session != nil {
                 Button("Arrêter le minuteur") { model.cancelSession() }

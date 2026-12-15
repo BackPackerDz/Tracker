@@ -1,5 +1,7 @@
 import SwiftUI
 import TrackerCore
+import ServiceManagement
+import UserNotifications
 
 extension Rule.Field {
     var label: String {
@@ -27,6 +29,10 @@ struct PreferencesView: View {
     @State private var exclude = false
     @State private var confirmDelete = false
     @State private var page: Int
+    @State private var loginStatus = SMAppService.mainApp.status
+    @State private var loginError: String?
+    @State private var notificationNote: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     init(model: TrackerModel, page: Int = 0) {
         self.model = model
@@ -48,6 +54,7 @@ struct PreferencesView: View {
             }.padding(20)
             Picker("Section", selection: $page) {
                 Text("Suivi").tag(0)
+                Text("Automatisation").tag(3)
                 Text("Règles").tag(1)
                 Text("Confidentialité").tag(2)
             }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, 20).padding(.bottom, 14)
@@ -56,15 +63,20 @@ struct PreferencesView: View {
                 switch page {
                 case 1: rules
                 case 2: privacy
+                case 3: automation
                 default: tracking
                 }
             }.formStyle(.grouped)
         }
-        .frame(width: 590, height: 530)
+        .frame(width: 610, height: 560)
+        .background(Ink.paper)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { loginStatus = SMAppService.mainApp.status }
+        }
         .alert("Effacer toutes les activités ?", isPresented: $confirmDelete) {
             Button("Annuler", role: .cancel) {}
             Button("Effacer", role: .destructive) { model.clear() }
-        } message: { Text("Le suivi sera suspendu. Vos projets et vos règles seront conservés. Cette action est définitive.") }
+        } message: { Text("Le suivi sera suspendu. Les projets, les règles, les catégories personnalisées et les horaires seront conservés. Cette action est définitive.") }
     }
 
     @ViewBuilder private var tracking: some View {
@@ -72,7 +84,7 @@ struct PreferencesView: View {
             Picker("Suspendre après une inactivité de", selection: pref(\.idleMinutes)) {
                 ForEach([1, 2, 3, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
             }
-            Text("Le suivi démarre à votre demande. Fermer la fenêtre laisse Tracker dans la barre des menus. Quitter l’app arrête le suivi.")
+            Text("Fermer la fenêtre laisse Tracker dans la barre des menus. Quitter l’app arrête le suivi.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Minuteur") {
@@ -114,7 +126,7 @@ struct PreferencesView: View {
                     }
                 }
             }
-            if (field == .domain && !model.preferences.chromeDomains) || (field == .title && !model.preferences.titleRules) {
+            if (field == .domain && !Browser.allCases.contains(where: model.preferences.domainsEnabled)) || (field == .title && !model.preferences.titleRules) {
                 Button("Activer cette source dans Confidentialité") { page = 2 }
                     .buttonStyle(.link)
             }
@@ -150,14 +162,23 @@ struct PreferencesView: View {
 
     @ViewBuilder private var privacy: some View {
         Section {
-            Toggle("Domaines Google Chrome", isOn: pref(\.chromeDomains))
-            Text("macOS demandera l’accès à Chrome via Automatisation. Seul le domaine est conservé. Les fenêtres privées sont ignorées dans ce mode.")
+            Text("Seul le domaine de l’onglet actif est conservé. Chrome et Brave ignorent les fenêtres privées. Safari, Arc et Firefox peuvent inclure la navigation privée.")
                 .foregroundStyle(.secondary).font(.callout)
+            ForEach(Browser.allCases, id: \.self) { browser in
+                Toggle(browser.name, isOn: Binding(get: { model.preferences.domainsEnabled(for: browser) }, set: { enabled in
+                    if enabled && browser == .firefox { Capture.requestAccessibility() }
+                    model.update { $0.setDomains(enabled, for: browser) }
+                }))
+            }
+            Text("Firefox utilise Accessibilité et dépend des informations de page disponibles. Les autres navigateurs utilisent Automatisation.")
+                .font(.callout).foregroundStyle(.secondary)
+        } header: { Text("Domaines web") }
+        Section {
             Toggle("Appliquer les règles sur les titres", isOn: pref(\.titleRules))
                 .onChange(of: model.preferences.titleRules) { _, enabled in
                     if enabled { Capture.requestAccessibility() }
                 }
-            Text("Avec l’accès Accessibilité, les règles comparent les titres en mémoire. Seuls les mots-clés que vous créez restent enregistrés. Pour Chrome, activez aussi les domaines. Pour les autres navigateurs, excluez l’app si vous naviguez en privé.")
+            Text("Avec l’accès Accessibilité, les règles comparent les titres en mémoire. Seuls vos mots-clés restent enregistrés. Pour les navigateurs ci-dessus, activez aussi leurs domaines.")
                 .foregroundStyle(.secondary).font(.callout)
         } header: { Text("Sources facultatives") }
         Section("Stockage local") {
@@ -167,5 +188,97 @@ struct PreferencesView: View {
             }
             Button("Effacer l’historique…", role: .destructive) { confirmDelete = true }
         }
+    }
+
+    @ViewBuilder private var automation: some View {
+        Section("Ouverture") {
+            Toggle("Ouvrir Tracker à la connexion", isOn: Binding(
+                get: { loginStatus == .enabled || loginStatus == .requiresApproval },
+                set: setLoginItem))
+            if let loginError { Text(loginError).foregroundStyle(.orange) }
+            if loginStatus == .requiresApproval {
+                Button("Autoriser dans les réglages de macOS") { SMAppService.openSystemSettingsLoginItems() }
+            }
+            Picker("Démarrer le suivi", selection: Binding(get: {
+                model.preferences.schedule != nil ? 2 : (model.preferences.trackAtLaunch == true ? 1 : 0)
+            }, set: { choice in
+                model.update {
+                    $0.trackAtLaunch = choice == 1
+                    $0.schedule = choice == 2 ? WorkSchedule() : nil
+                }
+            })) {
+                Text("Manuellement").tag(0)
+                Text("À l’ouverture de Tracker").tag(1)
+                Text("Selon mes horaires").tag(2)
+            }
+            if let schedule = model.preferences.schedule {
+                HStack {
+                    ForEach([2,3,4,5,6,7,1], id: \.self) { day in
+                        Toggle(isOn: Binding(
+                            get: { schedule.weekdays.contains(day) },
+                            set: { checked in
+                                model.update {
+                                    if checked { $0.schedule?.weekdays.insert(day) }
+                                    else { $0.schedule?.weekdays.remove(day) }
+                                }
+                            })) {
+                                Text(["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"][day-1])
+                                    .fontWeight(schedule.weekdays.contains(day) ? .bold : .regular)
+                                    .foregroundStyle(schedule.weekdays.contains(day) ? Ink.accent : Ink.secondary)
+                            }.toggleStyle(.button)
+                    }
+                }
+                HStack {
+                    timePicker("De", \.startMinute)
+                    timePicker("À", \.endMinute)
+                }
+                if schedule.weekdays.isEmpty || schedule.startMinute == schedule.endMinute {
+                    Text("Choisissez un jour et deux heures différentes pour activer le suivi.").foregroundStyle(.orange)
+                } else {
+                    Text("Heure locale. Une pause manuelle dure jusqu’au prochain créneau. Si la fin précède le début, le créneau se termine le lendemain.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+        Section("Rappels") {
+            Toggle("Suggérer une pause ou un retour au travail", isOn: Binding(
+                get: { model.preferences.reminders == true }, set: { enabled in
+                    model.update { $0.reminders = enabled }
+                    notificationNote = nil
+                    if enabled && Bundle.main.bundleURL.pathExtension == "app" {
+                        Task {
+                            let allowed = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+                            if allowed != true { notificationNote = "Rappels dans Tracker uniquement. Autorisez les notifications dans macOS pour les recevoir en arrière-plan." }
+                        }
+                    }
+                }))
+            if model.preferences.reminders == true {
+                let rest = model.preferences.restAfterMinutes ?? 45
+                let distraction = model.preferences.distractionMinutes ?? 2
+                Stepper("Pause après \(rest) min de concentration", value: Binding(get: { rest },
+                    set: { minutes in model.update { $0.restAfterMinutes = minutes } }), in: 15...120, step: 5)
+                Stepper("Retour après \(distraction) min de distraction", value: Binding(get: { distraction },
+                    set: { minutes in model.update { $0.distractionMinutes = minutes } }), in: 1...30)
+                if let notificationNote { Text(notificationNote).font(.callout).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    private func timePicker(_ title: String, _ key: WritableKeyPath<WorkSchedule,Int>) -> some View {
+        Picker(title, selection: Binding(get: { model.preferences.schedule?[keyPath: key] ?? 0 },
+                                          set: { value in model.update { $0.schedule?[keyPath: key] = value } })) {
+            ForEach(Array(stride(from: 0, to: 1440, by: 15)), id: \.self) { minute in
+                Text(String(format: "%02d:%02d", minute / 60, minute % 60)).tag(minute)
+            }
+        }
+    }
+
+    private func setLoginItem(_ enabled: Bool) {
+        loginError = nil
+        do {
+            if enabled { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+        } catch { loginError = error.localizedDescription }
+        loginStatus = SMAppService.mainApp.status
     }
 }

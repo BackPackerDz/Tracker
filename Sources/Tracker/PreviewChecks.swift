@@ -55,8 +55,30 @@ enum PreviewChecks {
         precondition(model.blocks.isEmpty && !model.enabled)
     }
 
+    static func checkSummary() async throws {
+        _ = NSApplication.shared
+        let demo = TrackerModel(sample: true)
+        let summary = LocalSummary(report: Productivity(demo.blocks), period: .day)
+        print(summary.fallback)
+        if let text = try await summary.generate() {
+            precondition(!text.isEmpty)
+            print(text)
+        } else {
+            print("On-device model unavailable. Used the local numbers only.")
+        }
+    }
+
     static func run() {
         _ = NSApplication.shared
+        // Validate installed scripting dictionaries without executing a browser command.
+        for browser in Browser.allCases {
+            guard let source = browser.script,
+                  NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.rawValue) != nil else { continue }
+            var error: NSDictionary?
+            let valid = NSAppleScript(source: source)?.compileAndReturnError(&error)
+            precondition(valid == true, "Could not compile \(browser.name) script: \(String(describing: error))")
+            print("Compiled \(browser.name) integration without reading an active tab.")
+        }
         let model = TrackerModel(sample: true)
         precondition(model.failure == nil && !model.enabled)
         model.navigate(to: Period.week.interval(for: Date()).start)
@@ -65,12 +87,24 @@ enum PreviewChecks {
         let before = Summary(model.blocks)
         precondition(before.active > 0 && before.unassigned == 42 * 60)
         snapshot(Dashboard(model: model) {}, "day")
+        model.showInsights = true
+        snapshot(Dashboard(model: model) {}, "insights")
+        snapshot(Dashboard(model: model) {}, "compact", width: 910, height: 640)
+        model.showInsights = false
         model.assign(selected.id, to: model.preferences.projects[0])
         precondition(Summary(model.blocks).unassigned == 0)
         model.changePeriod(.week)
         precondition(Summary(model.blocks).active >= before.active)
         model.byProject = false
         snapshot(Dashboard(model: model) {}, "week", dark: true)
+        model.showInsights = true
+        snapshot(Dashboard(model: model) {}, "comparison", dark: true)
+        model.update {
+            $0.schedule = WorkSchedule()
+            $0.reminders = true
+        }
+        snapshot(PreferencesView(model: model, page: 3), "automation", width: 610, height: 560)
+        precondition(!model.enabled)
         model.clear()
         precondition(model.blocks.isEmpty)
         let idle = Capture.idle
@@ -78,11 +112,12 @@ enum PreviewChecks {
         print("In-memory day, reassignment, week, deletion and idle API passed")
     }
 
-    static func snapshot<V: View>(_ view: V, _ name: String, dark: Bool = false) {
-        let root = view.frame(width: 1080,height: 730).environment(\.locale,Locale(identifier:"fr_FR"))
+    static func snapshot<V: View>(_ view: V, _ name: String, dark: Bool = false,
+                                  width: CGFloat = 1080, height: CGFloat = 730) {
+        let root = view.frame(width: width,height: height).environment(\.locale,Locale(identifier:"fr_FR"))
             .environment(\.colorScheme, dark ? .dark : .light)
         let host = NSHostingView(rootView: root)
-        let rect = NSRect(x: 0,y: 0,width:1080,height:730)
+        let rect = NSRect(x: 0,y: 0,width:width,height:height)
         let window = NSWindow(contentRect: rect,styleMask: [.borderless],backing:.buffered,defer:false)
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = host

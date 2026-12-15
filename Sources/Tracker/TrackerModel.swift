@@ -15,6 +15,12 @@ final class TrackerModel: NSObject {
     private var timer: Timer?
     private var suspended = Set<String>()
     private var followingToday = true
+    private var scheduleState = ScheduleState()
+    private var reminders = ReminderEngine()
+    private var showingDemo = false
+    var suggestion: ReminderEngine.Suggestion?
+    var showInsights = false
+    private(set) var previousBlocks: [Block] = []
     private(set) var preferences = Preferences()
     private(set) var hasHistory = false
     private(set) var blocks: [Block] = []
@@ -62,6 +68,11 @@ final class TrackerModel: NSObject {
             }
             refresh()
             if sample { selectedID = blocks.first(where: { $0.activity.project.isEmpty })?.id }
+            else {
+                enabled = preferences.schedule == nil && preferences.trackAtLaunch == true && ready
+                tick()
+                updateTimer()
+            }
         } catch { fail(error) }
     }
 
@@ -84,6 +95,19 @@ final class TrackerModel: NSObject {
     var countdown: String { String(format: "%02d:%02d", remaining/60, remaining%60) }
     var ready: Bool { history != nil && failure == nil }
     var showsWelcome: Bool { !sample && !enabled && !hasHistory && isToday }
+
+    var categories: [String: ActivityCategory] { preferences.categories ?? [:] }
+
+    func categorize(_ activity: Activity, as category: ActivityCategory?) {
+        var values = categories
+        values[ActivityCategory.key(for: activity)] = category
+        update { $0.categories = values }
+    }
+
+    func setDemoVisible(_ visible: Bool) {
+        showingDemo = visible
+        if !visible { tick() }
+    }
 
     func changePeriod(_ value: Period) {
         period = value
@@ -111,6 +135,7 @@ final class TrackerModel: NSObject {
         current = nil
         idle = false
         warning = nil
+        resetReminders()
         if enabled { tick() }
         updateTimer()
     }
@@ -121,9 +146,13 @@ final class TrackerModel: NSObject {
         edit(&copy)
         do {
             try history?.save(copy)
+            if preferences.reminders != copy.reminders || preferences.categories != copy.categories {
+                resetReminders()
+            }
             preferences = copy
             warning = nil
-            if running { tick() }
+            tick()
+            updateTimer()
         } catch { fail(error) }
     }
 
@@ -153,6 +182,7 @@ final class TrackerModel: NSObject {
 
     func clear() {
         enabled = false
+        previousRange = nil
         recorder.reset()
         current = nil
         sourceOrder = []
@@ -160,6 +190,7 @@ final class TrackerModel: NSObject {
         filter = nil
         idle = false
         warning = nil
+        resetReminders()
         updateTimer()
         do { try history?.clear(); refresh() } catch { fail(error) }
     }
@@ -167,7 +198,7 @@ final class TrackerModel: NSObject {
     func startSession(_ kind: Session) {
         guard !sample else { return }
         cancelSession(resumeTracking: kind != .rest)
-        if kind == .rest { finishInterval() }
+        if kind == .rest { finishInterval(); resetReminders() }
         session = kind
         remaining = 60 * (kind == .focus ? preferences.focusMinutes : preferences.breakMinutes)
         deadline = Date().addingTimeInterval(Double(remaining))
@@ -211,8 +242,14 @@ final class TrackerModel: NSObject {
         updateTimer()
     }
 
+    private var previousRange: DateInterval?
     private func refresh() {
         do {
+            let previous = period.interval(for: range.start - 1)
+            if previousRange != previous {
+                previousBlocks = try history?.blocks(in: previous) ?? []
+                previousRange = previous
+            }
             let result = try history?.blocks(in: range) ?? []
             hasHistory = result.isEmpty ? try history?.hasActivity() == true : true
             if result != blocks {
@@ -224,8 +261,12 @@ final class TrackerModel: NSObject {
     }
 
     private func updateTimer() {
-        let interval = session == nil ? 3.0 : 1.0
-        if !enabled && session == nil { timer?.invalidate(); timer = nil; return }
+        let interval = session != nil ? 1.0 : (enabled ? 3.0 : 10.0)
+        if !enabled && session == nil && (preferences.schedule == nil || !ready || sample) {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
         if timer?.timeInterval == interval { return }
         timer?.invalidate()
         let t = Timer(timeInterval: interval, target: self, selector: #selector(heartbeat), userInfo: nil, repeats: true)
@@ -249,30 +290,71 @@ final class TrackerModel: NSObject {
     }
 
     private func tick() {
+        guard !sample, !showingDemo, ready else { return }
         if followingToday && !Calendar.current.isDateInToday(day) { navigate(to: Date()) }
-        guard running else { return }
         let now = Date()
+        let lastEnd = scheduleState.shift?.end
+        if let auto = scheduleState.transition(to: preferences.schedule, at: now), enabled != auto {
+            if enabled { finishInterval(until: lastEnd) }
+            enabled = auto && ready
+            idle = false
+            warning = nil
+            resetReminders()
+            updateTimer()
+        }
+        guard running else { return }
         let idleFor = Capture.idle
         let threshold = Double(preferences.idleMinutes * 60)
         idle = idleFor >= threshold
         let value = idle ? nil : capture.read(preferences)
-        if value != nil || capture.warning != nil { warning = capture.warning }
+        warning = idle ? nil : capture.warning
         let interval = recorder.observe(value, at: now, idleFor: idleFor, threshold: threshold)
         current = value
-        if let interval { commit(interval) }
+        if let interval {
+            commit(interval)
+            if running && !idle { checkReminder(interval) }
+        }
+        if idle { resetReminders() }
+    }
+
+    private func resetReminders() {
+        reminders = ReminderEngine()
+        suggestion = nil
+    }
+
+    private func checkReminder(_ block: Block) {
+        guard preferences.reminders == true else { return }
+        let category = ActivityCategory.detect(block.activity, overrides: categories)
+        guard let hint = reminders.observe(block, category: category,
+                                          restAfter: Double(preferences.restAfterMinutes ?? 45) * 60,
+                                          distractAfter: Double(preferences.distractionMinutes ?? 2) * 60)
+        else { return }
+        guard hint != .rest || session == nil else { return }
+        suggestion = hint
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+        let note = UNMutableNotificationContent()
+        note.title = "Tracker"
+        note.body = hint.message
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "suggestion", content: note, trigger: nil))
     }
 
     private func commit(_ interval: Block) {
         do {
             try history?.append(interval)
             hasHistory = true
+            if let previousRange, interval.end > previousRange.start, interval.start < previousRange.end {
+                previousBlocks = try history?.blocks(in: previousRange) ?? []
+            }
             if interval.end >= range.start, interval.start < range.end { refresh() }
         } catch { fail(error) }
     }
 
-    private func finishInterval() {
+    private func finishInterval(until cutoff: Date? = nil) {
         if let b = recorder.observe(nil, at: Date(), idleFor: Capture.idle,
-                                    threshold: Double(preferences.idleMinutes * 60)) { commit(b) }
+                                    threshold: Double(preferences.idleMinutes * 60)) {
+            let end = min(b.end, cutoff ?? scheduleState.shift?.end ?? b.end)
+            if b.start < end { commit(Block(start: b.start, end: end, activity: b.activity)) }
+        }
         recorder.reset()
         current = nil
     }
@@ -300,6 +382,7 @@ final class TrackerModel: NSObject {
     }
     @objc private func suspend(_ note: Notification) {
         if running { finishInterval() }
+        resetReminders()
         suspended.insert(note.name.rawValue)
     }
     @objc private func resume(_ note: Notification) {
@@ -320,7 +403,8 @@ final class TrackerModel: NSObject {
         followingToday = false
         let rows: [(Int,Int,String,String,Int)] = [
             (0,64,"Android Studio","",0),(64,19,"Google Chrome","github.com",0),
-            (83,12,"Slack","",0),(108,57,"Figma","",1),(165,30,"Calendar","",1),
+            (83,12,"Slack","",0),(108,57,"Figma","",1),(165,22,"Zoom","",1),
+            (187,8,"Google Chrome","reddit.com",1),
             (240,42,"Google Chrome","github.com",-1),(282,30,"Android Studio","",0),
             (312,48,"Code","",2),(375,42,"Code","",2),(417,21,"Google Chrome","localhost",2),
             (438,42,"Android Studio","",0)
@@ -328,7 +412,8 @@ final class TrackerModel: NSObject {
         let monday = Period.week.interval(for: day).start
         for i in -7...6 where i != -2 && i != -1 && i < 5 {
             let start = Calendar.current.date(byAdding: .day, value: i, to: monday)!.addingTimeInterval(9 * 3600)
-            for (minute, duration, app, host, project) in rows.prefix(11 - abs(i * 3) % 5) {
+            let count = rows.count - abs(i * 3) % 5 - (i < 0 ? 1 : 0)
+            for (minute, duration, app, host, project) in rows.prefix(count) {
                 let activity = Activity(app: app, bundle: app, domain: host,
                                         project: project < 0 ? "" : preferences.projects[project])
                 let time = start.addingTimeInterval(Double(minute * 60))

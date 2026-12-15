@@ -148,6 +148,11 @@ struct Journal: View {
                         .lineLimit(1)
                 }.frame(maxWidth: 200).help("Attribuer cette activité à un projet")
             }
+            HStack {
+                Text("Catégorie").font(.callout).foregroundStyle(Ink.secondary)
+                Spacer()
+                CategoryPicker(model: model, activity: block.activity)
+            }
         }.padding(13).background(Ink.rail, in: RoundedRectangle(cornerRadius: 12))
     }
 }
