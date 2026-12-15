@@ -55,6 +55,31 @@ enum PreviewChecks {
         precondition(model.blocks.isEmpty && !model.enabled)
     }
 
+    static func checkCategories() async throws {
+        _ = NSApplication.shared
+        guard LocalIntelligence.available else {
+            print("On-device model unavailable. Skipped domain classification.")
+            return
+        }
+        let db = try History(path: ":memory:")
+        let today = Calendar.current.startOfDay(for: Date())
+        let hosts = ["swift.org", "vimeo.com", "careers.apple.com", "github.com", "localhost", "test-unassigned-fq37.org"]
+        for (index, host) in hosts.enumerated() {
+            let instant = today + Double(index * 20)
+            try db.append(Block(start: instant, end: instant + 10, activity: Activity(app: "Browser", domain: host)))
+        }
+        let model = TrackerModel(store: db)
+        model.update { $0.classifyDomains = true }
+        await model.classificationTask?.value
+        let saved = try db.inferredDomains()
+        precondition(saved.count == 4 && saved["github.com"] == nil && saved["localhost"] == nil,
+                     "Expected four responses and no calls for known or local domains.")
+        for (host, category) in saved.sorted(by: { $0.key < $1.key }) { print(host, category.rawValue) }
+        model.clear()
+        let empty = try db.inferredDomains().isEmpty
+        precondition(empty && model.categories.isEmpty)
+    }
+
     static func checkSummary() async throws {
         _ = NSApplication.shared
         let demo = TrackerModel(sample: true)
@@ -104,6 +129,7 @@ enum PreviewChecks {
             $0.reminders = true
         }
         snapshot(PreferencesView(model: model, page: 3), "automation", width: 610, height: 560)
+        snapshot(PreferencesView(model: model, page: 2), "privacy", width: 610, height: 560)
         precondition(!model.enabled)
         model.clear()
         precondition(model.blocks.isEmpty)

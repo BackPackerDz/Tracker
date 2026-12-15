@@ -13,6 +13,7 @@ struct Preferences: Codable {
     // Optional so that V1 JSON decodes without enabling new capture sources.
     var additionalBrowsers: Set<Browser>?
     var categories: [String: ActivityCategory]?
+    var classifyDomains: Bool?
     var schedule: WorkSchedule?
     var trackAtLaunch: Bool?
     var reminders: Bool?

@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ActivityCategory: String, CaseIterable, Codable, Sendable {
-    case development, writing, design, research, communication, meetings, social, entertainment, other
+    case development, writing, design, research, communication, meetings, career, social, entertainment, other
 
     public enum Kind { case focus, neutral, distraction }
     public var kind: Kind {

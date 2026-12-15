@@ -4,7 +4,7 @@ import TrackerCore
 import FoundationModels
 #endif
 
-/// The model only sees aggregate numbers. No user text, app names, domains or project names.
+/// The summary uses only aggregate numbers. No user text, app names, domains or project names.
 struct LocalSummary {
     let report: Productivity
     let period: Period
@@ -30,18 +30,9 @@ struct LocalSummary {
         return start + " Aucune séquence de concentration n’a encore atteint 15 minutes."
     }
 
-    static var available: Bool {
-        #if canImport(FoundationModels) && compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            return SystemLanguageModel.default.availability == .available
-        }
-        #endif
-        return false
-    }
-
     func generate() async throws -> String? {
         #if canImport(FoundationModels) && compiler(>=6.2)
-        if #available(macOS 26.0, *), Self.available {
+        if #available(macOS 26.0, *), LocalIntelligence.available {
             let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: """
                 Réponds en français, en deux phrases courtes, sans titre ni Markdown.
                 Fais un bilan factuel du temps observé puis donne une suggestion concrète et bienveillante.

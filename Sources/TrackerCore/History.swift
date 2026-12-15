@@ -29,6 +29,7 @@ public final class History {
             """)
         try execute("CREATE INDEX IF NOT EXISTS by_end ON blocks(end)")
         try execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        try execute("CREATE TABLE IF NOT EXISTS inferred_domains(domain TEXT PRIMARY KEY, category TEXT NOT NULL)")
     }
 
     deinit { sqlite3_close(db) }
@@ -109,14 +110,20 @@ public final class History {
 
     public func assign(_ ids: [Int64], project: String) throws {
         guard !ids.isEmpty else { return }
-        try execute("BEGIN IMMEDIATE")
-        do {
+        try transaction {
             for id in ids {
                 try execute("UPDATE blocks SET project=? WHERE id=?", [.text(project), .id(id)])
                 guard sqlite3_changes(db) == 1 else { throw HistoryError("Activité introuvable.") }
             }
+        }
+        if let tail, ids.contains(tail.id) { self.tail = nil }
+    }
+
+    private func transaction(_ body: () throws -> Void) throws {
+        try execute("BEGIN IMMEDIATE")
+        do {
+            try body()
             try execute("COMMIT")
-            if let tail, ids.contains(tail.id) { self.tail = nil }
         } catch {
             try? execute("ROLLBACK")
             throw error
@@ -124,13 +131,33 @@ public final class History {
     }
 
     public func clear() throws {
-        try execute("DELETE FROM blocks")
+        try transaction {
+            try execute("DELETE FROM blocks")
+            try execute("DELETE FROM inferred_domains")
+        }
         tail = nil
     }
 
-    public func save<T: Encodable>(_ settings: T) throws {
+    public func remember(_ category: ActivityCategory, forDomain domain: String) throws {
+        try execute("INSERT OR REPLACE INTO inferred_domains(domain,category) VALUES(?,?)",
+                    [.text(domain), .text(category.rawValue)])
+    }
+
+    public func inferredDomains() throws -> [String: ActivityCategory] {
+        var labels: [String: ActivityCategory] = [:]
+        try execute("SELECT domain,category FROM inferred_domains") { row in
+            let domain = String(cString: sqlite3_column_text(row, 0))
+            labels[domain] = ActivityCategory(rawValue: String(cString: sqlite3_column_text(row, 1)))
+        }
+        return labels
+    }
+
+    public func save<T: Encodable>(_ settings: T, forgetInferences: Bool = false) throws {
         let string = String(decoding: try JSONEncoder().encode(settings), as: UTF8.self)
-        try execute("INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)", [.text(string)])
+        try transaction {
+            try execute("INSERT OR REPLACE INTO settings(key,value) VALUES('preferences',?)", [.text(string)])
+            if forgetInferences { try execute("DELETE FROM inferred_domains") }
+        }
     }
 
     public func load<T: Decodable>(_ type: T.Type) throws -> T? {

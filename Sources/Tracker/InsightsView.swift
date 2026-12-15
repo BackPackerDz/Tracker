@@ -10,6 +10,7 @@ extension ActivityCategory {
         case .writing: return "Rédaction"
         case .communication: return "Communication"
         case .meetings: return "Réunions"
+        case .career: return "Carrière"
         case .social: return "Réseaux sociaux"
         case .entertainment: return "Divertissement"
         case .other: return "Autre"
@@ -30,11 +31,12 @@ struct CategoryPicker: View {
 
     var body: some View {
         let key = ActivityCategory.key(for: activity)
-        let detected = ActivityCategory.detect(activity)
+        let automatic = model.inferred[key].map { "IA · " + $0.label }
+            ?? "Auto · " + ActivityCategory.detect(activity).label
         Picker("Catégorie", selection: Binding<ActivityCategory?>(
-            get: { model.categories[key] }, set: { model.categorize(activity, as: $0) }
+            get: { model.preferences.categories?[key] }, set: { model.categorize(activity, as: $0) }
         )) {
-            Text("Auto · " + detected.label).tag(ActivityCategory?.none)
+            Text(automatic).tag(ActivityCategory?.none)
             Divider()
             ForEach(ActivityCategory.allCases, id: \.self) { category in
                 Text(category.label).tag(Optional(category))
@@ -274,7 +276,7 @@ private struct SummarySheet: View {
                 ScrollView { Text(result).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 120)
             } else if working {
                 ProgressView("Synthèse sur ce Mac…").controlSize(.small)
-            } else if !LocalSummary.available {
+            } else if !LocalIntelligence.available {
                 Text("La synthèse IA nécessite macOS 26 et Apple Intelligence disponible sur ce Mac.").foregroundStyle(Ink.secondary)
             } else if snapshot.report.active < 60 {
                 Text("La synthèse IA sera disponible après une minute d’activité.").foregroundStyle(Ink.secondary)

@@ -29,7 +29,7 @@ Open **Analyse** for a day or week. Hover over a chart bar to see durations. Eac
 
 ![Weekly insights with active time, distractions, deep work sessions and the previous week's totals](docs/comparison.png)
 
-Tracker estimates focus from the apps and domains you use. You can change a source’s category from the activity log. This updates past and future insights for that source without affecting its project. Choose **Auto** to undo a correction.
+Tracker estimates focus from the apps and domains you use. You can change a source’s category from the activity log. This updates past and future insights for that source without affecting its project. Choose the first item (**Auto** or **IA**) to undo a correction.
 
 - Development, writing, design and research count as focused time. Social media and entertainment count as distractions. Other categories are neutral.
 - Deep work is focused time in runs of at least 15 active minutes. Untracked gaps of up to 30 seconds can connect blocks, but never add time. Each run ends at midnight or when a different kind of activity starts.
@@ -39,6 +39,14 @@ Tracker estimates focus from the apps and domains you use. You can change a sour
 ![Hourly focus, neutral activity and distractions with time by category](docs/insights.png)
 
 **Voir le bilan** shows a numerical summary. On compatible Macs with macOS 26 and Apple Intelligence available, you can request a French summary using the on-device model. It receives aggregate durations and counts only. Generated text may be inaccurate. The numerical summary works without AI.
+
+### Optional website classification (source builds after v0.2.0)
+
+On macOS 26 with Apple Intelligence available, turn on **Réglages → Confidentialité → Classer les sites inconnus**. Website tracking is a separate opt-in for each browser. Tracker processes recorded domains in the displayed period and its comparison period, then checks new domains as they are recorded.
+
+Manual choices take priority, followed by built-in rules. For remaining sites, Tracker gives the on-device model only the hostname. It never loads the website or sends the page title, path, query, project or activity log to the model. **IA** marks a prediction in the journal. The model can be wrong or return **Autre** for an unfamiliar site. The new **Carrière** category is neutral.
+
+Predictions are cached locally per hostname. Turning off classification or clearing activity removes the cache and preserves your manual corrections. With no model available, built-in rules and corrections still work.
 
 ## Set a routine
 
@@ -90,6 +98,7 @@ Additional local checks are available.
 - `.build/debug/Tracker --check-tracking` requires an unlocked desktop with another app in the foreground. It samples a few seconds in memory, checks that pausing stops the clock and ending a break resumes tracking immediately, then clears the test data. It prints no app names.
 - `.build/debug/Tracker --check-timer` runs a one-minute focus timer followed by a one-minute break. It leaves tracking off and requests no notification permissions.
 - `.build/debug/Tracker --check-summary` checks the numerical summary and uses the on-device model when available, with sample data only.
+- `.build/debug/Tracker --check-categories` exercises classification and cache deletion in memory using sample domains. It skips inference if the on-device model is unavailable.
 
 ## Contributing
 

@@ -12,6 +12,12 @@ final class TrackerModel: NSObject {
     private let capture = Capture()
     private var recorder = Recorder()
     private var history: History?
+    private let classifier: DomainClassifier
+    private(set) var classificationTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingDomains = Set<String>()
+    private(set) var classificationFailures = Set<String>()
+    private(set) var inferred: [String: ActivityCategory] = [:]
+    private(set) var categories: [String: ActivityCategory] = [:]
     private var timer: Timer?
     private var suspended = Set<String>()
     private var followingToday = true
@@ -46,7 +52,8 @@ final class TrackerModel: NSObject {
         URL.applicationSupportDirectory.appending(path: "Tracker", directoryHint: .isDirectory).appending(path: "history.sqlite")
     }
 
-    init(sample: Bool = false, store: History? = nil) {
+    init(sample: Bool = false, store: History? = nil, classifier: DomainClassifier = DomainClassifier()) {
+        self.classifier = classifier
         self.sample = sample
         super.init()
         do {
@@ -63,10 +70,21 @@ final class TrackerModel: NSObject {
                     history = try History(path: file.path)
                 }
                 preferences = try history?.load(Preferences.self) ?? Preferences()
+                if preferences.classifyDomains == true {
+                    for (host, category) in try history?.inferredDomains() ?? [:] {
+                        let activity = Activity(app: "", domain: host)
+                        // New built-in rules take precedence over old predictions.
+                        if ActivityCategory.detect(activity) == .other {
+                            inferred[ActivityCategory.key(for: activity)] = category
+                        }
+                    }
+                }
+                combineCategories()
                 byProject = !preferences.projects.isEmpty
                 installObservers()
             }
             refresh()
+            classifyVisibleDomains()
             if sample { selectedID = blocks.first(where: { $0.activity.project.isEmpty })?.id }
             else {
                 enabled = preferences.schedule == nil && preferences.trackAtLaunch == true && ready
@@ -96,12 +114,73 @@ final class TrackerModel: NSObject {
     var ready: Bool { history != nil && failure == nil }
     var showsWelcome: Bool { !sample && !enabled && !hasHistory && isToday }
 
-    var categories: [String: ActivityCategory] { preferences.categories ?? [:] }
+    private func combineCategories() {
+        categories = inferred.merging(preferences.categories ?? [:]) { _, manual in manual }
+    }
 
     func categorize(_ activity: Activity, as category: ActivityCategory?) {
-        var values = categories
+        var values = preferences.categories ?? [:]
         values[ActivityCategory.key(for: activity)] = category
         update { $0.categories = values }
+        if category == nil { considerDomain(activity) }
+    }
+
+    func classifyVisibleDomains() {
+        guard preferences.classifyDomains == true, classifier.available() else { return }
+        let domains = Set(blocks.lazy.map(\.activity.domain)).union(previousBlocks.lazy.map(\.activity.domain))
+        for domain in domains where !domain.isEmpty { considerDomain(Activity(app: "", domain: domain)) }
+    }
+
+    func retryClassification() {
+        let failed = classificationFailures
+        classificationFailures.removeAll()
+        for host in failed { considerDomain(Activity(app: "", domain: host)) }
+    }
+
+    private func considerDomain(_ activity: Activity) {
+        guard preferences.classifyDomains == true, !activity.domain.isEmpty,
+              categories[ActivityCategory.key(for: activity)] == nil,
+              ActivityCategory.detect(activity) == .other,
+              let host = DomainClassifier.candidate(activity.domain),
+              !classificationFailures.contains(host), classifier.available() else { return }
+        pendingDomains.insert(host)
+        guard classificationTask == nil else { return }
+        classificationTask = Task(priority: .utility) { [weak self] in
+            await self?.processDomains()
+        }
+    }
+
+    private func processDomains() async {
+        // Keep each hostname pending while the model runs so heartbeats cannot enqueue it twice.
+        while let host = pendingDomains.first {
+            guard !Task.isCancelled else { return }
+            let key = ActivityCategory.key(for: Activity(app: "", domain: host))
+            do {
+                if categories[key] == nil {
+                    let result = try await classifier.classify(host)
+                    guard !Task.isCancelled else { return }
+                    if preferences.categories?[key] == nil {
+                        try history?.remember(result, forDomain: host)
+                        inferred[key] = result
+                        categories[key] = result
+                    }
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                classificationFailures.insert(host)
+            }
+            pendingDomains.remove(host)
+        }
+        classificationTask = nil
+    }
+
+    private func forgetInferences() {
+        classificationTask?.cancel()
+        classificationTask = nil
+        pendingDomains.removeAll()
+        classificationFailures.removeAll()
+        inferred.removeAll()
+        combineCategories()
     }
 
     func setDemoVisible(_ visible: Bool) {
@@ -120,6 +199,7 @@ final class TrackerModel: NSObject {
         selectedID = nil
         filter = nil
         refresh()
+        classifyVisibleDomains()
     }
 
     func step(_ offset: Int) {
@@ -145,11 +225,18 @@ final class TrackerModel: NSObject {
         var copy = preferences
         edit(&copy)
         do {
-            try history?.save(copy)
-            if preferences.reminders != copy.reminders || preferences.categories != copy.categories {
+            let changedAI = copy.classifyDomains != preferences.classifyDomains
+            let changedCategories = preferences.categories != copy.categories
+            try history?.save(copy, forgetInferences: changedAI && copy.classifyDomains != true)
+            if preferences.reminders != copy.reminders || changedCategories || changedAI {
                 resetReminders()
             }
             preferences = copy
+            if changedCategories { combineCategories() }
+            if changedAI {
+                if copy.classifyDomains == true { classifyVisibleDomains() }
+                else { forgetInferences() }
+            }
             warning = nil
             tick()
             updateTimer()
@@ -181,6 +268,7 @@ final class TrackerModel: NSObject {
     }
 
     func clear() {
+        forgetInferences()
         enabled = false
         previousRange = nil
         recorder.reset()
@@ -341,6 +429,7 @@ final class TrackerModel: NSObject {
     private func commit(_ interval: Block) {
         do {
             try history?.append(interval)
+            considerDomain(interval.activity)
             hasHistory = true
             if let previousRange, interval.end > previousRange.start, interval.start < previousRange.end {
                 previousBlocks = try history?.blocks(in: previousRange) ?? []

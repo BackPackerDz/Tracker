@@ -12,6 +12,7 @@ final class TrackerAppTests: XCTestCase {
         XCTAssertNil(settings.schedule)
         XCTAssertNil(settings.reminders)
         XCTAssertNil(settings.trackAtLaunch)
+        XCTAssertNil(settings.classifyDomains)
         settings.setDomains(true, for: .safari)
         settings.setDomains(false, for: .chrome)
         let db = try History(path: ":memory:")

@@ -173,6 +173,29 @@ struct PreferencesView: View {
             Text("Firefox utilise Accessibilité et dépend des informations de page disponibles. Les autres navigateurs utilisent Automatisation.")
                 .font(.callout).foregroundStyle(.secondary)
         } header: { Text("Domaines web") }
+        Section("Apple Intelligence") {
+            let enabled = model.preferences.classifyDomains == true
+            Toggle("Classer les sites inconnus", isOn: Binding(
+                get: { model.preferences.classifyDomains == true },
+                set: { value in model.update { $0.classifyDomains = value } }
+            )).disabled(!enabled && !LocalIntelligence.available)
+            Text("Seul le nom de domaine est analysé sur ce Mac. Le classement s’applique aux périodes consultées et aux nouveaux sites. Vous pouvez le corriger dans le journal. Désactiver cette option efface les suggestions IA.")
+                .font(.callout).foregroundStyle(.secondary)
+            if !LocalIntelligence.available {
+                Text("Le modèle local nécessite macOS 26 et Apple Intelligence disponible sur ce Mac.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else if enabled {
+                if model.classificationTask != nil {
+                    Text("Classement en cours…").foregroundStyle(.secondary)
+                } else if !model.classificationFailures.isEmpty {
+                    Button("Réessayer le classement des sites en échec") { model.retryClassification() }
+                } else {
+                    let count = model.inferred.values.filter { $0 != .other }.count
+                    Text("Classés par l’IA · \(count)     Sans catégorie · \(model.inferred.count - count)")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
         Section {
             Toggle("Appliquer les règles sur les titres", isOn: pref(\.titleRules))
                 .onChange(of: model.preferences.titleRules) { _, enabled in

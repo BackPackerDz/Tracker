@@ -5,10 +5,14 @@ import TrackerCore
 enum EntryPoint {
     static func main() {
         #if DEBUG
-        if CommandLine.arguments.contains("--check-summary") {
+        let checkDomains = CommandLine.arguments.contains("--check-categories")
+        if checkDomains || CommandLine.arguments.contains("--check-summary") {
             Task {
-                do { try await PreviewChecks.checkSummary(); exit(0) }
-                catch { print("Local summary failed", error); exit(1) }
+                do {
+                    if checkDomains { try await PreviewChecks.checkCategories() }
+                    else { try await PreviewChecks.checkSummary() }
+                    exit(0)
+                } catch { print("On-device check failed", error); exit(1) }
             }
             RunLoop.main.run()
             return
