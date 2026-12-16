@@ -8,12 +8,12 @@
     <key>CFBundleExecutable</key><string>Tracker</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>Tracker.icns</string>
-    <key>CFBundleDevelopmentRegion</key><string>fr</string>
-    <key>CFBundleShortVersionString</key><string>0.4.0</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleShortVersionString</key><string>0.5.0</string>
+    <key>CFBundleVersion</key><string>5</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Tracker lit le domaine de l’onglet actif uniquement dans les navigateurs activés. Les adresses complètes ne sont pas enregistrées.</string>
+    <string>Tracker reads the active tab in browsers you enable. It stores the hostname and, if enabled, the Linear issue ID. Full URLs are never saved.</string>
 </dict>
 </plist>

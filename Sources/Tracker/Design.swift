@@ -24,7 +24,7 @@ enum Ink {
         let number = (model.byProject ? model.preferences.projects : model.sourceOrder).firstIndex(of: name) ?? hash
         return palette[number % palette.count]
     }
-    static func label(_ value: String) -> String { value.isEmpty ? "À classer" : value }
+    static func label(_ value: String) -> String { value.isEmpty ? "Unassigned" : value }
     @MainActor static func key(_ block: Block, _ model: TrackerModel) -> String {
         model.byProject ? block.activity.project : block.activity.source
     }
@@ -36,11 +36,11 @@ enum Fmt {
         if seconds == 0 { return interval > 0 ? "< 1 s" : "0 min" }
         if seconds < 60 { return "\(seconds) s" }
         if seconds < 3600 { return "\(seconds / 60) min" }
-        return String(format: "%d h %02d", seconds / 3600, (seconds / 60) % 60)
+        return String(format: "%dh %02dm", seconds / 3600, (seconds / 60) % 60)
     }
     static func date(_ date: Date, _ format: String) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
+        f.locale = Locale(identifier: "en_US")
         f.dateFormat = format
         return f.string(from: date)
     }
@@ -55,7 +55,7 @@ enum Fmt {
     @MainActor static func heading(_ model: TrackerModel) -> String {
         let range = model.range
         if model.period == .day {
-            let str = date(model.day, "EEEE d MMMM yyyy")
+            let str = date(model.day, "EEEE, MMMM d, yyyy")
             return str.prefix(1).uppercased() + str.dropFirst()
         }
         return date(range.start, "d MMM") + " – " + date(range.end-1, "d MMM yyyy")

@@ -16,7 +16,7 @@ public final class History {
         var connection: OpaquePointer?
         guard sqlite3_open(path, &connection) == SQLITE_OK, let connection else {
             sqlite3_close(connection)
-            throw HistoryError("Impossible d’ouvrir la base de données.")
+            throw HistoryError("Unable to open the database.")
         }
         db = connection
         sqlite3_busy_timeout(db, 1500)
@@ -113,7 +113,7 @@ public final class History {
         try transaction {
             for id in ids {
                 try execute("UPDATE blocks SET project=? WHERE id=?", [.text(project), .id(id)])
-                guard sqlite3_changes(db) == 1 else { throw HistoryError("Activité introuvable.") }
+                guard sqlite3_changes(db) == 1 else { throw HistoryError("Activity not found.") }
             }
         }
         if let tail, ids.contains(tail.id) { self.tail = nil }

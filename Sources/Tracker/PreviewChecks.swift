@@ -155,7 +155,7 @@ enum PreviewChecks {
 
     static func snapshot<V: View>(_ view: V, _ name: String, dark: Bool = false,
                                   width: CGFloat = 1080, height: CGFloat = 730) {
-        let root = view.frame(width: width,height: height).environment(\.locale,Locale(identifier:"fr_FR"))
+        let root = view.frame(width: width,height: height).environment(\.locale,Locale(identifier:"en_US"))
             .environment(\.colorScheme, dark ? .dark : .light)
         let host = NSHostingView(rootView: root)
         let rect = NSRect(x: 0,y: 0,width:width,height:height)

@@ -112,7 +112,7 @@ public struct Recorder {
 }
 
 public enum Period: String, CaseIterable, Sendable {
-    case day = "Jour", week = "Semaine"
+    case day = "Day", week = "Week"
 
     public func interval(for date: Date, calendar: Calendar = .current) -> DateInterval {
         var c = calendar

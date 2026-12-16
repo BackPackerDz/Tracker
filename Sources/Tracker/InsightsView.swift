@@ -4,24 +4,24 @@ import TrackerCore
 extension ActivityCategory {
     var label: String {
         switch self {
-        case .development: return "Développement"
-        case .design: return "Création"
-        case .research: return "Recherche"
-        case .writing: return "Rédaction"
+        case .development: return "Development"
+        case .design: return "Design"
+        case .research: return "Research"
+        case .writing: return "Writing"
         case .communication: return "Communication"
-        case .meetings: return "Réunions"
-        case .career: return "Carrière"
-        case .social: return "Réseaux sociaux"
-        case .entertainment: return "Divertissement"
-        case .other: return "Autre"
+        case .meetings: return "Meetings"
+        case .career: return "Career"
+        case .social: return "Social media"
+        case .entertainment: return "Entertainment"
+        case .other: return "Other"
         }
     }
 }
 
 extension ReminderEngine.Suggestion {
     var message: String {
-        self == .rest ? "Vous êtes concentré depuis un moment. Une pause ?"
-            : "Vous passez du temps sur une distraction. Revenir à votre tâche ?"
+        self == .rest ? "You’ve been focusing for a while. Time for a break?"
+            : "You’ve spent some time on a distraction. Ready to refocus?"
     }
 }
 
@@ -31,9 +31,9 @@ struct CategoryPicker: View {
 
     var body: some View {
         let key = ActivityCategory.key(for: activity)
-        let automatic = model.inferred[key].map { "IA · " + $0.label }
+        let automatic = model.inferred[key].map { "AI · " + $0.label }
             ?? "Auto · " + ActivityCategory.detect(activity).label
-        Picker("Catégorie", selection: Binding<ActivityCategory?>(
+        Picker("Category", selection: Binding<ActivityCategory?>(
             get: { model.preferences.categories?[key] }, set: { model.categorize(activity, as: $0) }
         )) {
             Text(automatic).tag(ActivityCategory?.none)
@@ -42,7 +42,7 @@ struct CategoryPicker: View {
                 Text(category.label).tag(Optional(category))
             }
         }.labelsHidden().frame(maxWidth: 200)
-            .help("S’applique à tout l’historique de cette source. Le projet reste inchangé.")
+            .help("Applies to all activity from this source. Your project stays the same.")
     }
 }
 
@@ -72,27 +72,27 @@ struct InsightsView: View {
                 HStack(spacing: 0) {
                     score(report)
                     Spacer()
-                    metric("Temps actif", report.active, prior.active, prior: prior)
+                    metric("Active time", report.active, prior.active, prior: prior)
                     Spacer()
-                    metric("Travail profond", report.deepWork, prior.deepWork, prior: prior)
+                    metric("Deep work", report.deepWork, prior.deepWork, prior: prior)
                     Spacer()
                     metric("Distractions", report.distracted, prior.distracted, prior: prior)
                     Spacer()
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Interruptions").foregroundStyle(Ink.secondary)
                         Text(String(report.interruptions)).font(.system(size: 24, weight: .semibold))
-                        Text(prior.active > 0 ? "Avant · \(prior.interruptions)" : "Avant · —")
+                        Text(prior.active > 0 ? "Previous · \(prior.interruptions)" : "Previous · —")
                             .font(.callout).foregroundStyle(Ink.secondary)
                     }
                 }.monospacedDigit()
                 Divider()
                 ActivityChart(model: model)
                 HStack {
-                    Text(model.period == .day ? "Avant · jour précédent en entier" : "Avant · semaine précédente en entier")
+                    Text(model.period == .day ? "Compared with the full previous day" : "Compared with the full previous week")
                         .font(.callout).foregroundStyle(Ink.secondary)
                     Spacer()
                     Button { showSummary = true } label: {
-                        Label("Voir le bilan", systemImage: "text.alignleft")
+                        Label("View summary", systemImage: "text.alignleft")
                     }.buttonStyle(TrackerButton())
                 }
                 Divider()
@@ -119,17 +119,17 @@ struct InsightsView: View {
             }.frame(width: 62, height: 62).padding(4)
             VStack(alignment: .leading, spacing: 6) {
                 Button { explain.toggle() } label: {
-                    Label("Score de focus", systemImage: "info.circle").fontWeight(.medium)
+                    Label("Focus score", systemImage: "info.circle").fontWeight(.medium)
                 }.buttonStyle(.plain)
                     .popover(isPresented: $explain) {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Calcul du score").font(.headline)
-                            Text("Après 15 minutes d’activité, le score sur 100 combine la part du temps concentré (60 %) et celle du travail profond (40 %).")
-                            Text("Développement, création, recherche et rédaction comptent comme concentration. Une séquence de 15 minutes ou plus compte comme travail profond. Les écarts de 30 secondes maximum relient les blocs sans ajouter de temps.")
-                            Text("Quitter les catégories de concentration après au moins une minute compte comme interruption. Les réseaux sociaux et divertissements comptent comme distractions. Corrigez les catégories dans le journal.")
+                            Text("How scoring works").font(.headline)
+                            Text("After 15 active minutes, the score out of 100 combines your focused share (60%) and deep work share (40%).")
+                            Text("Development, design, research and writing count as focus. Runs of at least 15 active minutes count as deep work. Gaps of up to 30 seconds connect blocks without adding time.")
+                            Text("Leaving a focus category after at least a minute counts as an interruption. Social media and entertainment count as distractions. Adjust categories in the activity log.")
                         }.frame(width: 340, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(20)
                     }
-                Text(report.score == nil ? "Après 15 min" : "Sur 100").foregroundStyle(Ink.secondary)
+                Text(report.score == nil ? "After 15 min" : "Out of 100").foregroundStyle(Ink.secondary)
             }
         }
     }
@@ -138,7 +138,7 @@ struct InsightsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).foregroundStyle(Ink.secondary)
             Text(Fmt.duration(value)).font(.system(size: 24, weight: .semibold))
-            Text("Avant · " + (prior.active > 0 ? Fmt.duration(old) : "—")).font(.callout).foregroundStyle(Ink.secondary)
+            Text("Previous · " + (prior.active > 0 ? Fmt.duration(old) : "—")).font(.callout).foregroundStyle(Ink.secondary)
         }
     }
 
@@ -148,7 +148,7 @@ struct InsightsView: View {
             return a == b ? $0.rawValue < $1.rawValue : a > b
         }
         return VStack(alignment: .leading, spacing: 14) {
-            Text("Catégories").font(.system(size: 17, weight: .semibold))
+            Text("Categories").font(.system(size: 17, weight: .semibold))
             ForEach(sorted, id: \.self) { category in
                 let duration = report.totals[category] ?? 0
                 HStack(spacing: 10) {
@@ -161,19 +161,19 @@ struct InsightsView: View {
                     Text(Fmt.duration(duration)).monospacedDigit().frame(width: 68, alignment: .trailing)
                 }
             }
-            Text("Modifiez une catégorie dans le journal.").font(.callout).foregroundStyle(Ink.secondary)
+            Text("Edit categories in the activity log.").font(.callout).foregroundStyle(Ink.secondary)
         }
     }
 
     private func sessions(_ report: Productivity) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Séquences de travail profond").font(.system(size: 17, weight: .semibold))
+                Text("Deep work sessions").font(.system(size: 17, weight: .semibold))
                 Spacer()
                 Text(String(report.sessions.count)).foregroundStyle(Ink.secondary)
             }
             if report.sessions.isEmpty {
-                Text("Les séquences de 15 minutes de concentration ou plus apparaîtront ici.")
+                Text("Focus periods of 15 minutes or longer will appear here.")
                     .foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(report.sessions.reversed(), id: \.start) { run in
@@ -215,11 +215,11 @@ private struct ActivityChart: View {
         let peak = max(1, values.map(\.report.active).max() ?? 0)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
-                Text(model.period == .day ? "Activité par heure" : "Activité par jour")
+                Text(model.period == .day ? "Hourly activity" : "Daily activity")
                     .font(.system(size: 17, weight: .semibold))
                 Spacer()
-                legend("Concentration", Tone.focus)
-                legend("Autre activité", Tone.neutral)
+                legend("Focus", Tone.focus)
+                legend("Other activity", Tone.neutral)
                 legend("Distractions", Tone.distraction)
             }
             HStack(spacing: model.period == .day ? 5 : 14) {
@@ -239,9 +239,9 @@ private struct ActivityChart: View {
                             .font(.system(size: 11, design: .monospaced)).foregroundStyle(Ink.secondary)
                     }
                     .frame(maxWidth: .infinity)
-                    .help("\(Fmt.duration(data.active)) · Concentration \(Fmt.duration(data.focused)) · Distractions \(Fmt.duration(data.distracted))")
+                    .help("\(Fmt.duration(data.active)) · Focus \(Fmt.duration(data.focused)) · Distractions \(Fmt.duration(data.distracted))")
                     .accessibilityElement(children: .combine)
-                    .accessibilityValue("Concentration \(Fmt.duration(data.focused)), distractions \(Fmt.duration(data.distracted))")
+                    .accessibilityValue("Focus \(Fmt.duration(data.focused)), distractions \(Fmt.duration(data.distracted))")
                 }
             }
         }
@@ -267,24 +267,24 @@ private struct SummarySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(snapshot.period == .day ? "Bilan de la journée" : "Bilan de la semaine")
+            Text(snapshot.period == .day ? "Daily summary" : "Weekly summary")
                 .font(.system(size: 23, weight: .semibold, design: .serif))
             Text(snapshot.fallback).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             Divider()
             if let result {
-                Label("Apple Intelligence · à vérifier", systemImage: "sparkles").font(.headline)
+                Label("Apple Intelligence · Check for accuracy", systemImage: "sparkles").font(.headline)
                 ScrollView { Text(result).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 120)
             } else if working {
-                ProgressView("Synthèse sur ce Mac…").controlSize(.small)
+                ProgressView("Summarizing on this Mac…").controlSize(.small)
             } else if !LocalIntelligence.available {
-                Text("La synthèse IA nécessite macOS 26 et Apple Intelligence disponible sur ce Mac.").foregroundStyle(Ink.secondary)
+                Text("AI summaries require macOS 26 and Apple Intelligence on this Mac.").foregroundStyle(Ink.secondary)
             } else if snapshot.report.active < 60 {
-                Text("La synthèse IA sera disponible après une minute d’activité.").foregroundStyle(Ink.secondary)
+                Text("AI summaries become available after one active minute.").foregroundStyle(Ink.secondary)
             } else {
-                Text(failed ? "Synthèse indisponible. Le bilan chiffré reste accessible." :
-                        "La synthèse utilise uniquement les durées et les compteurs, sans nom d’application ni de projet.")
+                Text(failed ? "AI summary unavailable. Your statistics are still available." :
+                        "The summary only uses durations and counts. App and project names stay private.")
                     .foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Générer une synthèse locale") {
+                Button("Generate on-device summary") {
                     working = true
                     task = Task {
                         let text = try? await snapshot.generate()
@@ -295,7 +295,7 @@ private struct SummarySheet: View {
                     }
                 }.buttonStyle(TrackerButton(filled: true))
             }
-            HStack { Spacer(); Button("Terminé") { dismiss() }.keyboardShortcut(.defaultAction) }
+            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
         }.padding(24).frame(width: 510).onDisappear { task?.cancel() }
     }
 }

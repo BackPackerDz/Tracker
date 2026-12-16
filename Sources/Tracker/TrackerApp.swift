@@ -51,7 +51,7 @@ struct TrackerApp: App {
         Window("Tracker", id: "dashboard") {
             Dashboard(model: example ?? model, toggleExample: toggleExample)
                 .id(example != nil)
-                .environment(\.locale, Locale(identifier: "fr_FR"))
+                .environment(\.locale, Locale(identifier: "en_US"))
                 .modifier(InstallMenuBar(delegate: delegate, model: model))
                 .onAppear { NSApp.activate(ignoringOtherApps: true) }
         }
@@ -59,17 +59,21 @@ struct TrackerApp: App {
         .defaultSize(width: 1080, height: 730)
         .commands {
             CommandGroup(replacing: .appSettings) {
-                Button("Réglages…") {
+                Button("Settings…") {
                     NotificationCenter.default.post(name: .trackerSettings, object: nil)
                 }.keyboardShortcut(",").disabled(example != nil)
             }
-            CommandMenu("Suivi") {
-                Button("Aperçu du jour") { delegate.menuBar?.toggle() }
+            CommandMenu("Tracking") {
+                Button("Today’s overview") { delegate.menuBar?.toggle() }
                     .keyboardShortcut("j", modifiers: [.command, .shift])
+                Button("Show widget here") { model.showWidgetHere() }
+                    .keyboardShortcut("k", modifiers: [.command, .shift]).disabled(example != nil)
+                Button("Hide widget") { model.hideWidget() }
+                    .disabled(!model.preferences.showWidget || example != nil)
                 Divider()
-                Button(model.enabled ? "Mettre en pause" : "Démarrer le suivi") { model.toggleTracking() }
+                Button(model.enabled ? "Pause tracking" : "Start tracking") { model.toggleTracking() }
                     .keyboardShortcut("t", modifiers: [.command,.shift]).disabled(example != nil)
-                Button(example == nil ? "Explorer la démo" : "Quitter la démo", action: toggleExample)
+                Button(example == nil ? "Explore demo" : "Exit demo", action: toggleExample)
                     .disabled(model.enabled || model.session != nil)
             }
         }

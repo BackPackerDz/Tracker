@@ -15,6 +15,13 @@ struct Preferences: Codable {
     var categories: [String: ActivityCategory]?
     var classifyDomains: Bool?
     var menuMetric: MenuMetric?
+    var widgetVisible: Bool?
+    var activeGoalMinutes: Int?
+    var focusGoalMinutes: Int?
+
+    var showWidget: Bool { widgetVisible ?? true }
+    var activeGoal: Int { max(15, activeGoalMinutes ?? 480) }
+    var focusGoal: Int { max(15, focusGoalMinutes ?? 240) }
     var schedule: WorkSchedule?
     var trackAtLaunch: Bool?
     var reminders: Bool?
@@ -94,7 +101,7 @@ final class Capture {
             if AXIsProcessTrusted() {
                 title = windowTitle(pid: app.processIdentifier)
             } else {
-                warning = "Autorisez Tracker dans Accessibilité pour appliquer les règles sur les titres."
+                warning = "Allow Tracker in Accessibility to use window title rules."
             }
             if title == nil && rules.contains(where: { $0.field == .title && $0.exclude }) { return nil }
         }
@@ -105,7 +112,7 @@ final class Capture {
     private func domain(for browser: Browser, pid: pid_t) -> String? {
         if browser == .firefox {
             guard AXIsProcessTrusted(), let url = firefoxURL(pid: pid) else {
-                warning = "Page Firefox inaccessible. Vérifiez l’accès à Accessibilité ou désactivez les domaines Firefox."
+                warning = "Firefox page unavailable. Check Accessibility permissions or turn off website tracking for Firefox."
                 return nil
             }
             return Classification.domain(from: url)
@@ -116,7 +123,7 @@ final class Capture {
         var error: NSDictionary?
         let value = scripts[browser]?.executeAndReturnError(&error).stringValue
         guard error == nil, let value else {
-            warning = "\(browser.name) inaccessible. Vérifiez Automatisation dans Réglages Système."
+            warning = "\(browser.name) unavailable. Check Automation in System Settings."
             return nil
         }
         return Classification.domain(from: value)

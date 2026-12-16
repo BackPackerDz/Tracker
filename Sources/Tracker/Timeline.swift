@@ -116,7 +116,7 @@ struct DayTimeline: View {
                     pointer = nil
                 })
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Frise de la journée, \(entries.count) activités. Sélection disponible dans le journal.")
+            .accessibilityLabel("Today’s timeline, \(entries.count) entries. Select from the activity log.")
         }.frame(height: 98)
     }
 }

@@ -12,10 +12,10 @@ struct LocalSummary {
     var facts: String {
         let minutes = { (seconds: TimeInterval) in Int(seconds / 60) }
         return """
-        Période \(period == .day ? "journée" : "semaine").
-        Durée active \(minutes(report.active)) min.
-        Concentration \(minutes(report.focused)) min dont \(minutes(report.deepWork)) min de travail profond.
-        Séquences longues \(report.sessions.count). Interruptions \(report.interruptions).
+        Period \(period == .day ? "day" : "week").
+        Active time \(minutes(report.active)) min.
+        Focus \(minutes(report.focused)) min including \(minutes(report.deepWork)) min of deep work.
+        Deep work sessions \(report.sessions.count). Interruptions \(report.interruptions).
         Distractions \(minutes(report.distracted)) min.
         """
     }
@@ -23,21 +23,21 @@ struct LocalSummary {
     var fallback: String {
         let active = Fmt.duration(report.active)
         let deep = Fmt.duration(report.deepWork)
-        let start = "Sur \(active) d’activité, \(deep) de travail profond et \(Fmt.duration(report.distracted)) de distractions."
+        let start = "You were active for \(active), with \(deep) of deep work and \(Fmt.duration(report.distracted)) of distractions."
         if let best = report.sessions.max(by: { $0.seconds < $1.seconds }) {
-            return start + " La plus longue séquence a duré \(Fmt.duration(best.seconds)), dès \(Fmt.clock(best.start, weekday: period == .week))."
+            return start + " Your longest focus session lasted \(Fmt.duration(best.seconds)) and started at \(Fmt.clock(best.start, weekday: period == .week))."
         }
-        return start + " Aucune séquence de concentration n’a encore atteint 15 minutes."
+        return start + " No focus session has reached 15 minutes yet."
     }
 
     func generate() async throws -> String? {
         #if canImport(FoundationModels) && compiler(>=6.2)
         if #available(macOS 26.0, *), LocalIntelligence.available {
             let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: """
-                Réponds en français, en deux phrases courtes, sans titre ni Markdown.
-                Fais un bilan factuel du temps observé puis donne une suggestion concrète et bienveillante.
-                Ne déduis ni métier, ni état personnel, ni comparaison avec d’autres périodes.
-                Utilise uniquement les durées fournies. Le travail profond est inclus dans la concentration.
+                Respond in English in two short sentences without headings or Markdown.
+                Summarize the facts and give one specific, kind suggestion.
+                Do not infer a job, personal state or comparisons to other periods.
+                Use only the durations supplied. Deep work is part of focus time.
                 """)
             let response = try await session.respond(to: facts, options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 180))
             return response.content.trimmingCharacters(in: .whitespacesAndNewlines)

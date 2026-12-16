@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Tracker",
-    defaultLocalization: "fr",
+    defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [.executable(name: "Tracker", targets: ["Tracker"])],
     targets: [

@@ -9,7 +9,7 @@ Tracker shows where your time went. It follows the active app, groups activity i
 
 ![Day view showing 6 hours and 47 minutes of activity, a project breakdown, and a selected GitHub entry](docs/day.png)
 
-*The screenshots use sample data and English labels. The current app interface is in French.*
+*Screenshots use sample data. The English interface is available in the v0.5 source build. The older download uses different labels.*
 
 ## Get started
 
@@ -23,19 +23,21 @@ Tracker requires macOS 14 or later. The preview build is signed locally and has 
 
 Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launches start paused by default. When upgrading, quit the previous copy before opening the new one. Your existing history, projects and tracking rules stay on this Mac.
 
-## Check today from the menu bar (v0.4.0 source build)
+## Check today from the widget or menu bar
 
-Click the waveform or press **⇧⌘J** while Tracker is active. The panel shows today's active time, focus, deep work, distractions, focus score and leading categories. Its totals follow the local calendar day, even while the dashboard shows another date or a filtered list. Pause or resume tracking, start a focus or break timer, or choose **Analyse** for today's full report.
+The floating widget sits below the menu bar. Drag the waveform to move it, click the time to see your statistics or use the × to hide it. Click **Widget** in Tracker or press **⇧⌘K** while Tracker is active to bring it back to the top right of your current screen. **Settings → Tracking** lets you change the daily goals of eight active hours and four focused hours.
 
-Choose **Réglages → Suivi → Barre des menus** to show active time, focused time, focus score or just the icon. A running timer replaces the number until the session ends. The icon-only setting keeps the menu bar compact throughout.
+Click the waveform or press **⇧⌘J** while Tracker is active. The panel shows today's active time, focus, deep work, distractions, focus score and leading categories. Its totals follow the local calendar day, even while the dashboard shows another date or a filtered list. Pause or resume tracking, start a focus or break timer, or choose **Insights** for today's full report.
+
+Choose **Settings → Tracking → Menu bar** to show active time, focused time, focus score or just the icon. A running timer replaces the number until the session ends. The icon-only setting keeps the menu bar compact throughout.
 
 ## Understand your focus score
 
-Open **Analyse** for a day or week. Hover over a chart bar to see durations. Each comparison uses the entire preceding day or week, even when the selected period is still in progress.
+Open **Insights** for a day or week. Hover over a chart bar to see durations. Each comparison uses the entire preceding day or week, even when the selected period is still in progress.
 
 ![Weekly insights with active time, distractions, deep work sessions and the previous week's totals](docs/comparison.png)
 
-Tracker estimates focus from the apps and domains you use. You can change a source’s category from the activity log. This updates past and future insights for that source without affecting its project. Choose the first item (**Auto** or **IA**) to undo a correction.
+Tracker estimates focus from the apps and domains you use. You can change a source’s category from the activity log. This updates past and future insights for that source without affecting its project. Choose the first item (**Auto** or **AI**) to undo a correction.
 
 - Development, writing, design and research count as focused time. Social media and entertainment count as distractions. Other categories are neutral.
 - Deep work is focused time in runs of at least 15 active minutes. Untracked gaps of up to 30 seconds can connect blocks, but never add time. Each run ends at midnight or when a different kind of activity starts.
@@ -44,19 +46,19 @@ Tracker estimates focus from the apps and domains you use. You can change a sour
 
 ![Hourly focus, neutral activity and distractions with time by category](docs/insights.png)
 
-**Voir le bilan** shows a numerical summary. On compatible Macs with macOS 26 and Apple Intelligence available, you can request a French summary using the on-device model. It receives aggregate durations and counts only. Generated text may be inaccurate. The numerical summary works without AI.
+**View summary** shows a numerical summary. On compatible Macs with macOS 26 and Apple Intelligence available, you can request an English summary using the on-device model. It receives aggregate durations and counts only. Generated text may be inaccurate. The numerical summary works without AI.
 
 ### Optional website classification (source builds after v0.2.0)
 
-On macOS 26 with Apple Intelligence available, turn on **Réglages → Confidentialité → Classer les sites inconnus**. Website tracking is a separate opt-in for each browser. Tracker processes recorded domains in the displayed period and its comparison period, then checks new domains as they are recorded.
+On macOS 26 with Apple Intelligence available, turn on **Settings → Privacy → Classify unknown websites**. Website tracking is a separate opt-in for each browser. Tracker processes recorded domains in the displayed period and its comparison period, then checks new domains as they are recorded.
 
-Manual choices take priority, followed by built-in rules. For remaining sites, Tracker gives the on-device model only the hostname. It never loads the website or sends the page title, path, query, project or activity log to the model. **IA** marks a prediction in the journal. The model can be wrong or return **Autre** for an unfamiliar site. The new **Carrière** category is neutral.
+Manual choices take priority, followed by built-in rules. For remaining sites, Tracker gives the on-device model only the hostname. It never loads the website or sends the page title, path, query, project or activity log to the model. **AI** marks a prediction in the journal. The model can be wrong or return **Other** for an unfamiliar site. The new **Career** category is neutral.
 
 Predictions are cached locally per hostname. Turning off classification or clearing activity removes the cache and preserves your manual corrections. With no model available, built-in rules and corrections still work.
 
 ## Set a routine
 
-In **Réglages → Automatisation**, you can launch Tracker at login and separately choose manual tracking, tracking on launch or a weekly schedule. Keep the app running for schedules to work. Times are local. An overnight shift belongs to its starting weekday. A manual pause lasts until the next scheduled shift while the app stays open. Changing the schedule applies it immediately.
+In **Settings → Automation**, you can launch Tracker at login and separately choose manual tracking, tracking on launch or a weekly schedule. Keep the app running for schedules to work. Times are local. An overnight shift belongs to its starting weekday. A manual pause lasts until the next scheduled shift while the app stays open. Changing the schedule applies it immediately.
 
 Optional reminders suggest a break after 45 minutes of focus or a return to work after two minutes of distraction. Adjust either threshold in settings. They appear in Tracker and can use system notifications when permitted. They never block apps.
 
@@ -69,7 +71,7 @@ Switch between projects and apps to see how you split your time. Select a day to
 ## Privacy
 
 - **Default capture** records app names, bundle identifiers, times, and projects. Tracker takes no screenshots and records no keystrokes. It pauses after five minutes of inactivity by default. The time before that threshold counts as active.
-- **Website tracking** is off by default and enabled per browser under **Confidentialité**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Only the domain is kept. When enabled, missing permissions or unavailable page metadata can leave gaps.
+- **Website tracking** is off by default and enabled per browser under **Privacy**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Only the domain is kept. When enabled, missing permissions or unavailable page metadata can leave gaps.
 - **Private browsing** requires care. With domains enabled, Chrome and Brave skip non-normal windows. Safari, Firefox and Arc may include private sites. Leave domains off to record only the browser app or exclude that browser entirely.
 - **Window title rules** require Accessibility. Matching happens in memory. Tracker saves your keywords and discards window titles. The five supported browsers also require domain tracking for title rules.
 - **Local storage** uses SQLite at `~/Library/Application Support/Tracker/history.sqlite`. Tracker does not separately encrypt the database. Clearing activity keeps settings, including projects, rules, schedules and category corrections that can identify apps or domains.

@@ -7,15 +7,15 @@ extension Rule.Field {
     var label: String {
         switch self {
         case .app: "Application"
-        case .domain: "Domaine"
-        case .title: "Titre de fenêtre"
+        case .domain: "Domain"
+        case .title: "Window title"
         }
     }
     var example: String {
         switch self {
-        case .app: "Nom exact, ex. Xcode"
-        case .domain: "Domaine, ex. github.com"
-        case .title: "Texte contenu dans le titre"
+        case .app: "Exact name, e.g. Xcode"
+        case .domain: "Domain, e.g. github.com"
+        case .title: "Text in the window title"
         }
     }
 }
@@ -48,15 +48,15 @@ struct PreferencesView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Réglages").font(.title2.bold())
+                Text("Settings").font(.title2.bold())
                 Spacer()
-                Button("Terminé") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }.padding(20)
             Picker("Section", selection: $page) {
-                Text("Suivi").tag(0)
-                Text("Automatisation").tag(3)
-                Text("Règles").tag(1)
-                Text("Confidentialité").tag(2)
+                Text("Tracking").tag(0)
+                Text("Automation").tag(3)
+                Text("Rules").tag(1)
+                Text("Privacy").tag(2)
             }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, 20).padding(.bottom, 14)
             Divider()
             Form {
@@ -73,18 +73,27 @@ struct PreferencesView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { loginStatus = SMAppService.mainApp.status }
         }
-        .alert("Effacer toutes les activités ?", isPresented: $confirmDelete) {
-            Button("Annuler", role: .cancel) {}
-            Button("Effacer", role: .destructive) { model.clear() }
-        } message: { Text("Le suivi sera suspendu. Les projets, les règles, les catégories personnalisées et les horaires seront conservés. Cette action est définitive.") }
+        .alert("Delete all activity?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { model.clear() }
+        } message: { Text("Tracking will pause. Projects, rules, category overrides and your schedule will be kept. This cannot be undone.") }
     }
 
     @ViewBuilder private var tracking: some View {
-        Section("Activité") {
-            Picker("Suspendre après une inactivité de", selection: pref(\.idleMinutes)) {
+        Section("Widget and daily goals") {
+            Toggle("Show floating widget", isOn: Binding(get: { model.preferences.showWidget },
+                set: { visible in visible ? model.showWidgetHere() : model.hideWidget() }))
+            if model.preferences.showWidget {
+                Button("Move to top right · ⇧⌘K") { model.showWidgetHere() }
+            }
+            goal("Active time", model.preferences.activeGoal, \.activeGoalMinutes)
+            goal("Focus", model.preferences.focusGoal, \.focusGoalMinutes)
+        }
+        Section("Activity") {
+            Picker("Pause after inactivity", selection: pref(\.idleMinutes)) {
                 ForEach([1, 2, 3, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
             }
-            Picker("Barre des menus", selection: Binding(
+            Picker("Menu bar", selection: Binding(
                 get: { model.preferences.menuMetric ?? .active },
                 set: { value in model.update { $0.menuMetric = value } }
             )) {
@@ -92,19 +101,19 @@ struct PreferencesView: View {
                     Text(metric.label).tag(metric)
                 }
             }
-            Text("Cliquez sur l’icône de Tracker pour voir la journée. Le minuteur remplace la valeur pendant une session. Fermer la fenêtre laisse le suivi actif. Quitter l’app l’arrête.")
+            Text("Click the menu bar icon for today's stats. During a session the timer replaces the value. Closing the window keeps tracking active. Quitting stops tracking.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Minuteur") {
+        Section("Timer") {
             Stepper("Focus · \(model.preferences.focusMinutes) min", value: pref(\.focusMinutes), in: 1...120)
-            Stepper("Pause · \(model.preferences.breakMinutes) min", value: pref(\.breakMinutes), in: 1...60)
-            Text("Pendant une pause, le suivi est suspendu. Les notifications vous préviennent à la fin du minuteur si vous les autorisez.")
+            Stepper("Break · \(model.preferences.breakMinutes) min", value: pref(\.breakMinutes), in: 1...60)
+            Text("Tracking pauses during breaks. Allow notifications to get an alert when the timer ends.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Projets") {
+        Section("Projects") {
             HStack {
-                TextField("Nouveau projet", text: $project)
-                Button("Ajouter") { _ = model.addProject(project); project = "" }
+                TextField("New project", text: $project)
+                Button("Add") { _ = model.addProject(project); project = "" }
                     .disabled(cleanProject.isEmpty)
             }
             ForEach(model.preferences.projects, id: \.self) { name in
@@ -115,18 +124,24 @@ struct PreferencesView: View {
 
     private var cleanProject: String { project.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private func goal(_ label: String, _ minutes: Int, _ key: WritableKeyPath<Preferences,Int?>) -> some View {
+        Stepper("\(label) · \(Fmt.duration(Double(minutes) * 60))", value: Binding(
+            get: { minutes }, set: { value in model.update { $0[keyPath: key] = value } }
+        ), in: 15...1440, step: 15)
+    }
+
     @ViewBuilder private var rules: some View {
         Section {
-            Picker("Critère", selection: $field) {
+            Picker("Match", selection: $field) {
                 ForEach(Rule.Field.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             TextField(field.example, text: $pattern)
-            Toggle("Exclure du suivi", isOn: $exclude)
+            Toggle("Exclude from tracking", isOn: $exclude)
             if !exclude {
                 HStack {
-                    TextField("Projet existant ou nouveau", text: $project)
+                    TextField("Existing or new project", text: $project)
                     if !model.preferences.projects.isEmpty {
-                        Menu("Choisir") {
+                        Menu("Choose") {
                             ForEach(model.preferences.projects, id: \.self) { p in
                                 Button(p) { project = p }
                             }
@@ -135,23 +150,23 @@ struct PreferencesView: View {
                 }
             }
             if (field == .domain && !Browser.allCases.contains(where: model.preferences.domainsEnabled)) || (field == .title && !model.preferences.titleRules) {
-                Button("Activer cette source dans Confidentialité") { page = 2 }
+                Button("Enable this source in Privacy") { page = 2 }
                     .buttonStyle(.link)
             }
             HStack {
                 Spacer()
-                Button("Ajouter la règle") {
+                Button("Add rule") {
                     let target = exclude ? "" : model.addProject(cleanProject) ?? ""
                     model.update { $0.rules.insert(Rule(field: field, pattern: pattern, project: target, exclude: exclude), at: 0) }
                     pattern = ""
                     project = ""
                 }.disabled(pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (!exclude && cleanProject.isEmpty))
             }
-        } header: { Text("Nouvelle règle") } footer: {
-            Text("Les exclusions passent en premier, puis les titres, les domaines et les apps. Les règles s’appliquent aux activités futures. Les domaines incluent leurs sous-domaines.")
+        } header: { Text("New rule") } footer: {
+            Text("Exclusions take priority, followed by window titles, domains and apps. Rules apply to future activity. Domains include their subdomains.")
         }
-        Section("Règles enregistrées") {
-            if model.preferences.rules.isEmpty { Text("Aucune règle").foregroundStyle(.secondary) }
+        Section("Saved rules") {
+            if model.preferences.rules.isEmpty { Text("No rules").foregroundStyle(.secondary) }
             ForEach(model.preferences.rules) { rule in
                 HStack {
                     VStack(alignment: .leading) {
@@ -159,10 +174,10 @@ struct PreferencesView: View {
                         Text(rule.field.label).foregroundStyle(.secondary).font(.caption)
                     }
                     Spacer()
-                    Text(rule.exclude ? "Exclu" : rule.project)
+                    Text(rule.exclude ? "Excluded" : rule.project)
                     Button { model.update { $0.rules.removeAll(where: { $0.id == rule.id }) } } label: {
                         Image(systemName: "trash")
-                    }.buttonStyle(.borderless).accessibilityLabel("Supprimer la règle \(rule.pattern)")
+                    }.buttonStyle(.borderless).accessibilityLabel("Delete rule \(rule.pattern)")
                 }
             }
         }
@@ -170,7 +185,7 @@ struct PreferencesView: View {
 
     @ViewBuilder private var privacy: some View {
         Section {
-            Text("Seul le domaine de l’onglet actif est conservé. Chrome et Brave ignorent les fenêtres privées. Safari, Arc et Firefox peuvent inclure la navigation privée.")
+            Text("Tracker keeps only the active hostname. Chrome and Brave skip private windows. Safari, Arc and Firefox can include private browsing.")
                 .foregroundStyle(.secondary).font(.callout)
             ForEach(Browser.allCases, id: \.self) { browser in
                 Toggle(browser.name, isOn: Binding(get: { model.preferences.domainsEnabled(for: browser) }, set: { enabled in
@@ -178,59 +193,59 @@ struct PreferencesView: View {
                     model.update { $0.setDomains(enabled, for: browser) }
                 }))
             }
-            Text("Firefox utilise Accessibilité et dépend des informations de page disponibles. Les autres navigateurs utilisent Automatisation.")
+            Text("Firefox requires Accessibility and available page metadata. Other browsers use Automation.")
                 .font(.callout).foregroundStyle(.secondary)
-        } header: { Text("Domaines web") }
+        } header: { Text("Website tracking") }
         Section("Apple Intelligence") {
             let enabled = model.preferences.classifyDomains == true
-            Toggle("Classer les sites inconnus", isOn: Binding(
+            Toggle("Classify unknown websites", isOn: Binding(
                 get: { model.preferences.classifyDomains == true },
                 set: { value in model.update { $0.classifyDomains = value } }
             )).disabled(!enabled && !LocalIntelligence.available)
-            Text("Seul le nom de domaine est analysé sur ce Mac. Le classement s’applique aux périodes consultées et aux nouveaux sites. Vous pouvez le corriger dans le journal. Désactiver cette option efface les suggestions IA.")
+            Text("Only the hostname is analyzed on this Mac. Check or correct predictions for visited sites in the activity log. Turning this off clears AI predictions.")
                 .font(.callout).foregroundStyle(.secondary)
             if !LocalIntelligence.available {
-                Text("Le modèle local nécessite macOS 26 et Apple Intelligence disponible sur ce Mac.")
+                Text("The on-device model requires macOS 26 and Apple Intelligence.")
                     .font(.callout).foregroundStyle(.secondary)
             } else if enabled {
                 if model.classificationTask != nil {
-                    Text("Classement en cours…").foregroundStyle(.secondary)
+                    Text("Classifying…").foregroundStyle(.secondary)
                 } else if !model.classificationFailures.isEmpty {
-                    Button("Réessayer le classement des sites en échec") { model.retryClassification() }
+                    Button("Retry failed classifications") { model.retryClassification() }
                 } else {
                     let count = model.inferred.values.filter { $0 != .other }.count
-                    Text("Classés par l’IA · \(count)     Sans catégorie · \(model.inferred.count - count)")
+                    Text("Classified by AI · \(count)     Uncategorized · \(model.inferred.count - count)")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
         }
         Section {
-            Toggle("Appliquer les règles sur les titres", isOn: pref(\.titleRules))
+            Toggle("Match window titles", isOn: pref(\.titleRules))
                 .onChange(of: model.preferences.titleRules) { _, enabled in
                     if enabled { Capture.requestAccessibility() }
                 }
-            Text("Avec l’accès Accessibilité, les règles comparent les titres en mémoire. Seuls vos mots-clés restent enregistrés. Pour les navigateurs ci-dessus, activez aussi leurs domaines.")
+            Text("Title rules require Accessibility. Matching happens in memory. Only your keywords are saved. For browsers, enable website tracking too.")
                 .foregroundStyle(.secondary).font(.callout)
-        } header: { Text("Sources facultatives") }
-        Section("Stockage local") {
-            Text("Tracker conserve le nom et l’identifiant des apps, les horaires, les projets et les éventuels domaines. Aucun envoi en ligne. Les données restent sur ce Mac jusqu’à leur suppression.")
-            Button("Afficher la base dans le Finder") {
+        } header: { Text("Optional sources") }
+        Section("Local storage") {
+            Text("App names and IDs, times, projects and optional site and issue identifiers stay on this Mac until you delete them.")
+            Button("Show database in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([TrackerModel.databaseURL])
             }
-            Button("Effacer l’historique…", role: .destructive) { confirmDelete = true }
+            Button("Clear history…", role: .destructive) { confirmDelete = true }
         }
     }
 
     @ViewBuilder private var automation: some View {
-        Section("Ouverture") {
-            Toggle("Ouvrir Tracker à la connexion", isOn: Binding(
+        Section("Startup") {
+            Toggle("Open Tracker at login", isOn: Binding(
                 get: { loginStatus == .enabled || loginStatus == .requiresApproval },
                 set: setLoginItem))
             if let loginError { Text(loginError).foregroundStyle(.orange) }
             if loginStatus == .requiresApproval {
-                Button("Autoriser dans les réglages de macOS") { SMAppService.openSystemSettingsLoginItems() }
+                Button("Allow in System Settings") { SMAppService.openSystemSettingsLoginItems() }
             }
-            Picker("Démarrer le suivi", selection: Binding(get: {
+            Picker("Start tracking", selection: Binding(get: {
                 model.preferences.schedule != nil ? 2 : (model.preferences.trackAtLaunch == true ? 1 : 0)
             }, set: { choice in
                 model.update {
@@ -238,9 +253,9 @@ struct PreferencesView: View {
                     $0.schedule = choice == 2 ? WorkSchedule() : nil
                 }
             })) {
-                Text("Manuellement").tag(0)
-                Text("À l’ouverture de Tracker").tag(1)
-                Text("Selon mes horaires").tag(2)
+                Text("Manually").tag(0)
+                Text("When Tracker opens").tag(1)
+                Text("On a schedule").tag(2)
             }
             if let schedule = model.preferences.schedule {
                 HStack {
@@ -253,42 +268,42 @@ struct PreferencesView: View {
                                     else { $0.schedule?.weekdays.remove(day) }
                                 }
                             })) {
-                                Text(["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"][day-1])
+                                Text(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][day-1])
                                     .fontWeight(schedule.weekdays.contains(day) ? .bold : .regular)
                                     .foregroundStyle(schedule.weekdays.contains(day) ? Ink.accent : Ink.secondary)
                             }.toggleStyle(.button)
                     }
                 }
                 HStack {
-                    timePicker("De", \.startMinute)
-                    timePicker("À", \.endMinute)
+                    timePicker("From", \.startMinute)
+                    timePicker("To", \.endMinute)
                 }
                 if schedule.weekdays.isEmpty || schedule.startMinute == schedule.endMinute {
-                    Text("Choisissez un jour et deux heures différentes pour activer le suivi.").foregroundStyle(.orange)
+                    Text("Choose a weekday and two different times to enable tracking.").foregroundStyle(.orange)
                 } else {
-                    Text("Heure locale. Une pause manuelle dure jusqu’au prochain créneau. Si la fin précède le début, le créneau se termine le lendemain.")
+                    Text("Times are local. A manual pause lasts until the next shift. An earlier end time means the shift ends the next day.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
         }
-        Section("Rappels") {
-            Toggle("Suggérer une pause ou un retour au travail", isOn: Binding(
+        Section("Reminders") {
+            Toggle("Suggest breaks and refocusing", isOn: Binding(
                 get: { model.preferences.reminders == true }, set: { enabled in
                     model.update { $0.reminders = enabled }
                     notificationNote = nil
                     if enabled && Bundle.main.bundleURL.pathExtension == "app" {
                         Task {
                             let allowed = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
-                            if allowed != true { notificationNote = "Rappels dans Tracker uniquement. Autorisez les notifications dans macOS pour les recevoir en arrière-plan." }
+                            if allowed != true { notificationNote = "Reminders only appear in Tracker. Allow notifications in macOS to receive them in the background." }
                         }
                     }
                 }))
             if model.preferences.reminders == true {
                 let rest = model.preferences.restAfterMinutes ?? 45
                 let distraction = model.preferences.distractionMinutes ?? 2
-                Stepper("Pause après \(rest) min de concentration", value: Binding(get: { rest },
+                Stepper("Break after \(rest) minutes of focus", value: Binding(get: { rest },
                     set: { minutes in model.update { $0.restAfterMinutes = minutes } }), in: 15...120, step: 5)
-                Stepper("Retour après \(distraction) min de distraction", value: Binding(get: { distraction },
+                Stepper("Refocus after \(distraction) minutes of distraction", value: Binding(get: { distraction },
                     set: { minutes in model.update { $0.distractionMinutes = minutes } }), in: 1...30)
                 if let notificationNote { Text(notificationNote).font(.callout).foregroundStyle(.secondary) }
             }

@@ -10,11 +10,11 @@ struct Breakdown: View {
         let groups = model.byProject ? totals.projects : totals.sources
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Répartition").font(.system(size: 17, weight: .semibold))
+                Text("Breakdown").font(.system(size: 17, weight: .semibold))
                 Spacer()
-                Picker("Regrouper par", selection: $model.byProject) {
-                    Text("Projets").tag(true)
-                    Text("Apps et sites").tag(false)
+                Picker("Group by", selection: $model.byProject) {
+                    Text("Projects").tag(true)
+                    Text("Apps and sites").tag(false)
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
             }
             ScrollView {
@@ -53,14 +53,14 @@ struct Breakdown: View {
                 }
             }
             if !model.sample {
-                Button(action: showRules) { Label("Gérer les règles", systemImage: "slider.horizontal.3") }
+                Button(action: showRules) { Label("Manage rules", systemImage: "slider.horizontal.3") }
                     .buttonStyle(.link).foregroundStyle(Ink.accent)
             }
         }
     }
 }
 
-struct Journal: View {
+struct ActivityLog: View {
     let model: TrackerModel
     @State private var newID: Int64?
     @State private var name = ""
@@ -70,7 +70,7 @@ struct Journal: View {
         let selected = model.selected
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text("Journal").font(.system(size: 17, weight: .semibold))
+                Text("Activity log").font(.system(size: 17, weight: .semibold))
                 if let filter = model.filter {
                     Button { model.filter = nil } label: {
                         HStack(spacing: 5) {
@@ -80,7 +80,7 @@ struct Journal: View {
                     }.buttonStyle(.plain)
                 }
                 Spacer()
-                Text(rows.count == 1 ? "1 activité" : "\(rows.count) activités").foregroundStyle(Ink.secondary)
+                Text(rows.count == 1 ? "1 entry" : "\(rows.count) entries").foregroundStyle(Ink.secondary)
             }.frame(height: 26)
             if let selected, model.selection.isEmpty {
                 inspector(selected)
@@ -115,10 +115,10 @@ struct Journal: View {
                 }
             }
         }
-        .alert("Nouveau projet", isPresented: Binding(get: { newID != nil }, set: { if !$0 { newID = nil } })) {
-            TextField("Nom du projet", text: $name)
-            Button("Annuler",role: .cancel) { name = "" }
-            Button("Créer et attribuer") {
+        .alert("New project", isPresented: Binding(get: { newID != nil }, set: { if !$0 { newID = nil } })) {
+            TextField("Project name", text: $name)
+            Button("Cancel",role: .cancel) { name = "" }
+            Button("Create and assign") {
                 if let id = newID ?? selected?.id, let p = model.addProject(name) { model.assign(id, to: p) }
                 name = ""
             }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -137,19 +137,19 @@ struct Journal: View {
                 Text(Fmt.span(block)).foregroundStyle(Ink.secondary).monospacedDigit().font(.callout)
                 Spacer()
                 Menu {
-                    Button("À classer") { model.assign(block.id, to: "") }
+                    Button("Unassigned") { model.assign(block.id, to: "") }
                     ForEach(model.preferences.projects, id: \.self) { p in
                         Button(p) { model.assign(block.id, to: p) }
                     }
                     Divider()
-                    Button("Nouveau projet…") { newID = block.id }
+                    Button("New project…") { newID = block.id }
                 } label: {
                     Label(Ink.label(block.activity.project), systemImage: "folder")
                         .lineLimit(1)
-                }.frame(maxWidth: 200).help("Attribuer cette activité à un projet")
+                }.frame(maxWidth: 200).help("Assign this activity to a project")
             }
             HStack {
-                Text("Catégorie").font(.callout).foregroundStyle(Ink.secondary)
+                Text("Category").font(.callout).foregroundStyle(Ink.secondary)
                 Spacer()
                 CategoryPicker(model: model, activity: block.activity)
             }

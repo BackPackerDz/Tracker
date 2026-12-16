@@ -7,10 +7,10 @@ enum MenuMetric: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .active: "Temps actif"
-        case .focus: "Temps de concentration"
-        case .score: "Score de concentration"
-        case .icon: "Icône seule"
+        case .active: "Active time"
+        case .focus: "Focused time"
+        case .score: "Focus score"
+        case .icon: "Icon only"
         }
     }
 
@@ -49,6 +49,7 @@ final class TrackerMenuBar: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private let model: TrackerModel
     private var displayedSymbol: String?
+    private var widget: FloatingWidget?
     private let log = Logger(subsystem: "local.tracker.desktop", category: "MenuBar")
 
     init(model: TrackerModel, openDashboard: @escaping () -> Void) {
@@ -66,7 +67,12 @@ final class TrackerMenuBar: NSObject, NSPopoverDelegate {
             self?.popover.performClose(nil)
             openDashboard()
         }
-        popover.contentViewController = NSHostingController(rootView: panel.environment(\.locale, Locale(identifier: "fr_FR")))
+        popover.contentViewController = NSHostingController(rootView: panel.environment(\.locale, Locale(identifier: "en_US")))
+        widget = FloatingWidget(model: model) { [weak self] view in
+            guard let self else { return }
+            if popover.isShown { popover.performClose(nil) }
+            else { popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY) }
+        }
         update()
     }
 
@@ -105,7 +111,7 @@ final class TrackerMenuBar: NSObject, NSPopoverDelegate {
             let demo = model.showingDemo
             let countdown = model.session == nil ? nil : model.countdown
             let title = demo ? "" : metric.title(for: model.todayReport, countdown: countdown)
-            let status = demo ? "Démo" : model.status
+            let status = demo ? "Demo" : model.status
             let symbol: String
             if model.session == .rest { symbol = "cup.and.saucer.fill" }
             else if !model.running || model.idle { symbol = "pause.circle" }

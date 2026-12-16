@@ -16,23 +16,23 @@ struct Dashboard: View {
             }
             if let event = model.finished {
                 HStack {
-                    Text(event == .focus ? "Session terminée. Prenez une pause." : "Fin de la pause.")
+                    Text(event == .focus ? "Session complete. Take a break." : "Break complete.")
                     Spacer()
-                    Button(event == .focus ? "Démarrer la pause" : "Nouvelle session") {
+                    Button(event == .focus ? "Start break" : "New session") {
                         model.startSession(event == .focus ? .rest : .focus)
                     }
-                    Button("Fermer") { model.finished = nil }
+                    Button("Close") { model.finished = nil }
                 }.padding(.vertical,10).padding(.horizontal,30).background(Ink.rail)
             } else if let hint = model.suggestion {
                 HStack {
                     Label(hint.message, systemImage: hint == .rest ? "cup.and.saucer" : "scope")
                     Spacer()
                     if hint == .rest {
-                        Button("Faire une pause") { model.startSession(.rest) }
+                        Button("Take a break") { model.startSession(.rest) }
                     } else if model.session == nil {
-                        Button("Lancer Focus") { model.suggestion = nil; model.startSession(.focus) }
+                        Button("Start focus") { model.suggestion = nil; model.startSession(.focus) }
                     }
-                    Button("Ignorer") { model.suggestion = nil }
+                    Button("Dismiss") { model.suggestion = nil }
                 }.padding(.vertical,10).padding(.horizontal,30).background(Ink.rail)
             }
             if model.showsWelcome {
@@ -58,32 +58,35 @@ struct Dashboard: View {
         HStack(spacing: 14) {
             Label("Tracker",systemImage: "waveform").font(.system(size: 16,weight: .bold))
             if model.sample {
-                Text("Données fictives").foregroundStyle(Ink.secondary)
+                Text("Sample data").foregroundStyle(Ink.secondary)
                 Spacer()
-                Button("Quitter la démo",action: toggleExample).buttonStyle(TrackerButton())
+                Button("Exit demo",action: toggleExample).buttonStyle(TrackerButton())
             } else {
                 Divider().frame(height: 16)
                 Circle().fill(model.running && !model.idle ? Ink.accent : Ink.empty).frame(width: 8,height: 8)
                 Text(model.status).foregroundStyle(Ink.secondary).padding(.leading,-8)
                 Spacer()
+                Button { model.showWidgetHere() } label: {
+                    Label("Widget", systemImage: "rectangle.on.rectangle")
+                }.buttonStyle(.borderless).help("Show widget here · ⇧⌘K")
                 if let kind = model.session {
                     Button { model.cancelSession() } label: {
                         Label("\(kind.rawValue)  \(model.countdown)", systemImage: "stop.circle").monospacedDigit()
-                    }.buttonStyle(TrackerButton()).help("Arrêter le minuteur")
+                    }.buttonStyle(TrackerButton()).help("Stop timer")
                 } else {
                     Menu {
                         Button("Focus · \(model.preferences.focusMinutes) min") { model.startSession(.focus) }
-                        Button("Pause · \(model.preferences.breakMinutes) min") { model.startSession(.rest) }
+                        Button("Break · \(model.preferences.breakMinutes) min") { model.startSession(.rest) }
                         Divider()
-                        Button("Durée des sessions…") { settings(0) }
-                    } label: { Label("Minuteur",systemImage: "timer") }
+                        Button("Timer settings…") { settings(0) }
+                    } label: { Label("Timer",systemImage: "timer") }
                     .menuStyle(.borderlessButton).fixedSize()
                 }
                 if !model.showsWelcome {
                     TrackingToggle(model: model)
                 }
                 Button { settings(0) } label: { Image(systemName:"gearshape").font(.system(size: 16)) }
-                    .buttonStyle(.plain).help("Réglages").accessibilityLabel("Réglages")
+                    .buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
             }
         }
         .padding(.leading,84).padding(.trailing,24).frame(height: 58)
@@ -98,16 +101,16 @@ struct Dashboard: View {
                     Capsule().fill(Ink.accent.opacity(1 - Double(index)*0.11)).frame(width: 12,height: CGFloat(height))
                 }
             }.frame(height: 95)
-            Text("La journée commence.").font(.system(size: 32,weight: .semibold, design: .serif)).italic().padding(.top,15)
-            Text("Tracker mesure le temps passé dans chaque application et suspend le suivi en cas d’inactivité.")
+            Text("Start your day.").font(.system(size: 32,weight: .semibold, design: .serif)).italic().padding(.top,15)
+            Text("Tracker measures time in each app and pauses when you are away.")
                 .font(.system(size: 16)).foregroundStyle(Ink.secondary).multilineTextAlignment(.center)
                 .frame(width: 440).lineSpacing(4).padding(.top,10)
             HStack(spacing: 12) {
-                Button("Explorer la démo",action: toggleExample).buttonStyle(TrackerButton()).disabled(model.session != nil)
+                Button("Explore demo",action: toggleExample).buttonStyle(TrackerButton()).disabled(model.session != nil)
                 TrackingToggle(model: model)
             }.padding(.top,26)
             Spacer()
-            Label("Stockage sur ce Mac   ·   Aucun compte   ·   Aucune capture d’écran",systemImage: "lock")
+            Label("Stored on this Mac   ·   No account   ·   No screenshots",systemImage: "lock")
                 .font(.callout).foregroundStyle(Ink.secondary).padding(.bottom,28)
         }.frame(maxWidth:.infinity)
     }
@@ -118,30 +121,30 @@ struct Dashboard: View {
                 Text(Fmt.heading(model)).font(.system(size: 25,weight: .semibold, design: .serif)).tracking(-0.4)
                 HStack(spacing: 8) {
                     Button { model.step(-1) } label: { Image(systemName: "chevron.left") }
-                        .accessibilityLabel("Période précédente")
+                        .accessibilityLabel("Previous period")
                     Button { model.step(1) } label: { Image(systemName: "chevron.right") }
-                        .accessibilityLabel("Période suivante").disabled(!model.canAdvance)
+                        .accessibilityLabel("Next period").disabled(!model.canAdvance)
                 }.buttonStyle(.borderless).font(.system(size: 14,weight:.medium))
-                if !model.isToday { Button("Aujourd’hui") { model.navigate(to: Date()) } }
+                if !model.isToday { Button("Today") { model.navigate(to: Date()) } }
                 Spacer()
-                Picker("Vue", selection: Binding(get: { model.showInsights }, set: { model.showInsights = $0 })) {
-                    Text("Journal").tag(false)
-                    Text("Analyse").tag(true)
+                Picker("View", selection: Binding(get: { model.showInsights }, set: { model.showInsights = $0 })) {
+                    Text("Activity log").tag(false)
+                    Text("Insights").tag(true)
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
                 Divider().frame(height: 16)
-                Picker("Période",selection: Binding(get:{model.period},set:model.changePeriod)) {
+                Picker("Period",selection: Binding(get:{model.period},set:model.changePeriod)) {
                     ForEach(Period.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                 }.labelsHidden().pickerStyle(.segmented).fixedSize()
             }
             if model.blocks.isEmpty {
                 ContentUnavailableView {
-                    Label(model.isToday && model.enabled ? "Suivi en cours" : "Aucune activité", systemImage: "waveform.path")
+                    Label(model.isToday && model.enabled ? "Tracking" : "No activity", systemImage: "waveform.path")
                 } description: {
                     Text(model.isToday && model.enabled
-                         ? "Utilisez une autre application pendant quelques secondes. Tracker ignore sa propre fenêtre."
-                         : "Aucune activité enregistrée pour cette période.")
+                         ? "Use another app for a few seconds. Tracker ignores its own window."
+                         : "No activity recorded for this period.")
                 } actions: {
-                    if !model.isToday { Button("Aujourd’hui") { model.navigate(to: Date()) } }
+                    if !model.isToday { Button("Today") { model.navigate(to: Date()) } }
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             } else if model.showInsights {
                 InsightsView(model: model).padding(.top, 18)
@@ -155,7 +158,7 @@ struct Dashboard: View {
                     HStack(alignment:.top,spacing: 24) {
                         Breakdown(model: model) { settings(1) }.frame(width:area.size.width * 0.45)
                         Divider()
-                        Journal(model:model)
+                        ActivityLog(model:model)
                     }
                 }
             }
@@ -165,14 +168,14 @@ struct Dashboard: View {
     private var metrics: some View {
         let total = Summary(model.blocks)
         return HStack(alignment:.bottom,spacing: 45) {
-            metric("Temps actif",Fmt.duration(total.active))
-            metric("À classer",Fmt.duration(total.unassigned))
-            metric("Apps et sites",String(total.sources.count))
+            metric("Active time",Fmt.duration(total.active))
+            metric("Unassigned",Fmt.duration(total.unassigned))
+            metric("Apps and sites",String(total.sources.count))
             Spacer()
             if model.period == .day {
-                Label("Glissez pour sélectionner plusieurs blocs", systemImage: "arrow.left.and.right")
+                Label("Drag to select multiple blocks", systemImage: "arrow.left.and.right")
                     .foregroundStyle(Ink.secondary).font(.callout)
-                    .help("Les zones hachurées incluent les pauses et les périodes non enregistrées.")
+                    .help("Hatched areas include breaks and untracked time.")
             }
         }
     }
@@ -189,7 +192,7 @@ struct TrackingToggle: View {
     let model: TrackerModel
     var body: some View {
         Button { model.toggleTracking() } label: {
-            Label(model.enabled ? "Mettre en pause" : "Démarrer le suivi", systemImage: model.enabled ? "pause.fill" : "play.fill")
+            Label(model.enabled ? "Pause tracking" : "Start tracking", systemImage: model.enabled ? "pause.fill" : "play.fill")
         }.buttonStyle(TrackerButton(filled: !model.enabled)).disabled(!model.ready)
     }
 }

@@ -4,7 +4,7 @@ import TrackerCore
 import UserNotifications
 
 enum Session: String {
-    case focus = "Focus", rest = "Pause"
+    case focus = "Focus", rest = "Break"
 }
 
 @MainActor @Observable
@@ -27,6 +27,16 @@ final class TrackerModel: NSObject {
     @ObservationIgnored private var todayRange = Period.day.interval(for: Date())
     private(set) var todayBlocks: [Block] = []
     var todayReport: Productivity { Productivity(todayBlocks, overrides: categories) }
+    var widgetRevision = 0
+
+    func showWidgetHere() {
+        if !preferences.showWidget { update { $0.widgetVisible = true } }
+        widgetRevision += 1
+    }
+
+    func hideWidget() {
+        update { $0.widgetVisible = false }
+    }
     var suggestion: ReminderEngine.Suggestion?
     var showInsights = false
     private(set) var previousBlocks: [Block] = []
@@ -107,11 +117,11 @@ final class TrackerModel: NSObject {
     var selected: Block? { visible.first(where: { $0.id == selectedID }) ?? visible.last }
     var running: Bool { enabled && session != .rest && suspended.isEmpty }
     var status: String {
-        if sample { return "Exemple" }
-        if !enabled { return "Suivi en pause" }
-        if session == .rest { return "Pause en cours" }
-        if idle || !suspended.isEmpty { return "Inactif" }
-        return "Suivi actif"
+        if sample { return "Demo" }
+        if !enabled { return "Tracking paused" }
+        if session == .rest { return "On a break" }
+        if idle || !suspended.isEmpty { return "Idle" }
+        return "Tracking active"
     }
     var countdown: String { String(format: "%02d:%02d", remaining/60, remaining%60) }
     var ready: Bool { history != nil && failure == nil }
@@ -302,8 +312,8 @@ final class TrackerModel: NSObject {
             Task { @MainActor in
                 guard let self, self.deadline == end, let end, end.timeIntervalSinceNow > 1 else { return }
                 let note = UNMutableNotificationContent()
-                note.title = kind == .focus ? "Session terminée" : "Fin de la pause"
-                note.body = kind == .focus ? "C’est le moment de faire une pause." : "Prêt pour une nouvelle session ?"
+                note.title = kind == .focus ? "Session complete" : "Break complete"
+                note.body = kind == .focus ? "Time for a break." : "Ready for another session?"
                 note.sound = .default
                 let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
                 try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "session", content: note, trigger: trigger))
@@ -517,7 +527,7 @@ final class TrackerModel: NSObject {
     }
 
     private func populateExample() throws {
-        preferences.projects = ["Atlas Mobile", "Studio Nord", "Orbit Web"]
+        preferences.projects = ["Atlas Mobile", "North Studio", "Orbit Web"]
         day = Period.week.interval(for: Date()).start
         followingToday = false
         let rows: [(Int,Int,String,String,Int)] = [
