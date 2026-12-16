@@ -3,6 +3,28 @@ import TrackerCore
 @testable import Tracker
 
 final class TrackerAppTests: XCTestCase {
+    @MainActor
+    func testFirstLaunchStaysQuietUntilTrackingOrWidgetIsRequested() async throws {
+        let db = try History(path: ":memory:")
+        let model = TrackerModel(store: db, activitySource: { _ in nil })
+        XCTAssertTrue(model.showsWelcome)
+        XCTAssertFalse(model.shouldShowWidget)
+        model.setDemoVisible(true)
+        XCTAssertFalse(model.shouldShowWidget)
+        model.setDemoVisible(false)
+        model.showWidgetHere()
+        XCTAssertTrue(model.shouldShowWidget)
+        XCTAssertFalse(model.enabled)
+        model.toggleTracking()
+        XCTAssertTrue(model.shouldShowWidget)
+        model.hideWidget()
+        model.toggleTracking()
+        let reopened = TrackerModel(store: db, activitySource: { _ in nil })
+        reopened.toggleTracking()
+        XCTAssertFalse(reopened.shouldShowWidget)
+        reopened.toggleTracking()
+    }
+
     func testV1SettingsPreserveOptInsAndKeepNewSourcesOff() throws {
         let json = #"{"projects":["Atlas"],"rules":[],"chromeDomains":true,"titleRules":false,"idleMinutes":3,"focusMinutes":35,"breakMinutes":7}"#
         var settings = try JSONDecoder().decode(Preferences.self, from: Data(json.utf8))

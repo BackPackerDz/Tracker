@@ -21,7 +21,15 @@ jobs:
         run: |
           swift --version
           xcodebuild -version
+      - name: Check website assets and versioned install instructions
+        run: |
+          python3 scripts/check-site.py
+          node --check docs/site.js
       - name: Run Swift tests
         run: swift test
       - name: Build and verify the macOS app
-        run: ./scripts/build.sh
+        run: |
+          export TRACKER_INSTALL_DIR="$RUNNER_TEMP/Tracker Applications"
+          ./scripts/install.sh
+          ./scripts/install.sh
+          codesign --verify --deep --strict "$TRACKER_INSTALL_DIR/Tracker.app"

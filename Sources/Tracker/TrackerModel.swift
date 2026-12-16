@@ -43,9 +43,12 @@ final class TrackerModel: NSObject {
         meetingCalendar.refresh(id: preferences.meetingCalendarID, during: ranges)
     }
     var widgetRevision = 0
+    var shouldShowWidget: Bool {
+        preferences.showWidget && !showingDemo && (enabled || hasHistory || preferences.widgetVisible == true || widgetRevision > 0)
+    }
 
     func showWidgetHere() {
-        if !preferences.showWidget { update { $0.widgetVisible = true } }
+        if preferences.widgetVisible != true { update { $0.widgetVisible = true } }
         widgetRevision += 1
     }
 

@@ -85,9 +85,9 @@ struct PreferencesView: View {
 
     @ViewBuilder private var tracking: some View {
         Section("Widget and daily goals") {
-            Toggle("Show floating widget", isOn: Binding(get: { model.preferences.showWidget },
+            Toggle("Show floating widget", isOn: Binding(get: { model.shouldShowWidget },
                 set: { visible in visible ? model.showWidgetHere() : model.hideWidget() }))
-            if model.preferences.showWidget {
+            if model.shouldShowWidget {
                 Button("Move to top right · ⇧⌘K") { model.showWidgetHere() }
             }
             goal("Active time", model.preferences.activeGoal, \.activeGoalMinutes)

@@ -58,7 +58,7 @@ final class FloatingWidget: NSObject {
     private func observe() {
         withObservationTracking {
             let revision = model.widgetRevision
-            if model.preferences.showWidget && !model.showingDemo {
+            if model.shouldShowWidget {
                 if revision != positionRevision || !panel.isVisible {
                     position(restore: revision == 0 && positionRevision < 0)
                     panel.orderFrontRegardless()

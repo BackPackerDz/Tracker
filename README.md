@@ -5,17 +5,25 @@
 
 Tracker shows where your time went. It follows the active app, groups activity into a timeline, and lets you assign blocks to projects. See when you had uninterrupted time, compare your week with the last one and get a summary on your Mac. No account or server is required.
 
-**[Download for Apple Silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.5.0/Tracker-0.5.0-macOS-arm64.zip)** · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.5.0) · [Build from source](#build-from-source)
+**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.6.0 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.6.0/Tracker-0.6.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.6.0) · [Build from source](#build-from-source)
+
+**Preview build.** The DMG contains a locally signed app without Apple notarization. Gatekeeper may block it. You can [build the app locally](#build-from-source) or wait for a notarized release.
 
 ![Day view showing 6 hours and 47 minutes of activity, a project breakdown, and a selected GitHub entry](docs/day.png)
 
 *All screenshots use sample data.*
 
+## Install on your Mac
+
+The disk image requires an Apple silicon Mac running macOS 14 or later.
+
+1. Quit any running copy of Tracker from its menu bar panel.
+2. Open the downloaded DMG and drag **Tracker** to **Applications**.
+3. Eject the disk and launch Tracker from Applications. Keep one installed copy. Your existing history stays in Application Support.
+
 ## Get started
 
-Tracker requires macOS 14 or later. The preview build is signed locally and has not been notarized by Apple. If macOS blocks the download, you can [build it locally](#build-from-source).
-
-1. **Try the demo.** Choose the first button on the welcome screen to explore a sample week. Changes in the demo disappear when you exit.
+1. **Try the demo.** Choose **Explore demo** on the welcome screen to explore a sample week. Changes in the demo disappear when you exit.
 2. **Start tracking.** Use the play button, switch to another app for a few seconds, then return to Tracker. It ignores its own window. Press ⇧⌘T in Tracker to pause or resume.
 3. **Assign time.** Select a block or an activity log entry and choose a project. Drag across the timeline to assign several blocks at once. Keys 1–5 select the first five projects. Gaps between blocks never count toward a project.
 4. **Automate future entries.** In Settings, create a rule for an app, domain, or window title keyword. Exclusions take precedence, followed by title, domain, and app matches. The newest rule wins within each category.
@@ -25,7 +33,7 @@ Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launc
 
 ## Check today from the widget or menu bar
 
-The floating widget sits below the menu bar. Drag the waveform to move it, click the time to see your statistics or use the × to hide it. Click **Widget** in Tracker or press **⇧⌘K** while Tracker is active to bring it back to the top right of your current screen. **Settings → Tracking** lets you change the daily goals of eight active hours and four focused hours.
+The floating widget appears below the menu bar when you start tracking for the first time. Drag the waveform to move it, click the time to see your statistics or use the × to hide it. Click **Widget** in Tracker or press **⇧⌘K** while Tracker is active to bring it back to the top right of your current screen. **Settings → Tracking** lets you change the daily goals of eight active hours and four focused hours.
 
 <img src="docs/widget.png" width="310" alt="Floating widget with active time, focus and two progress bars">
 
@@ -93,16 +101,14 @@ Times are estimates. Tracker checks for app switches and samples the foreground 
 
 ## Build from source
 
-Use a recent version of Xcode. Build with Xcode 26 or later for on-device AI support. The Swift package has no external dependencies. Local testing used Xcode 26.6 on Apple Silicon.
+Use Xcode with Swift 5.10 or later. Build with Xcode 26 or later for on-device AI support. The Swift package has no external dependencies. Quit Tracker before installing. These commands install the tagged version into your own Applications folder without administrator access.
 
 ```sh
-git clone https://github.com/BackPackerDz/Tracker.git
-cd Tracker
-./scripts/build.sh
-open build/Tracker.app
+git clone --depth 1 --branch v0.6.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.6.0 &&
+cd Tracker-0.6.0 && ./scripts/install.sh
 ```
 
-The script builds for the current Mac, generates the icon, and signs the app locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications, login items and optional browser access.
+Open `~/Applications/Tracker.app`. To build without installing, run `./scripts/build.sh` and open `build/Tracker.app`. Both paths build for the current Mac and sign locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications, login items and optional browser access. See the [release guide](Support/RELEASING.md) for disk images and notarization.
 
 ## Run the tests
 

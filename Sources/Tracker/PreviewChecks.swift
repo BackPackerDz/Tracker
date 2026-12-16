@@ -108,6 +108,9 @@ enum PreviewChecks {
             precondition(valid == true, "Could not compile \(browser.name) script: \(String(describing: error))")
             print("Compiled \(browser.name) integration without reading an active tab.")
         }
+        let welcome = TrackerModel(store: try! History(path: ":memory:"), activitySource: { _ in nil })
+        precondition(welcome.showsWelcome && !welcome.shouldShowWidget)
+        snapshot(Dashboard(model: welcome) {}, "welcome", width: 910, height: 640)
         let model = TrackerModel(sample: true)
         precondition(model.failure == nil && !model.enabled)
         model.navigate(to: Period.week.interval(for: Date()).start)

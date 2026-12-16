@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Track time across Mac apps and websites, review your day and set focus goals. Free, open-source time tracking for macOS with local storage and no account.">
+  <meta name="theme-color" content="#f7f8f3">
+  <meta property="og:title" content="Tracker — Private time tracking for Mac">
+  <meta property="og:description" content="See where your workday goes. An open-source Mac app with a live menu bar, daily timeline and focus insights.">
+  <meta property="og:image" content="https://backpackerdz.github.io/Tracker/day.png">
+  <meta property="og:image:alt" content="Tracker's day view showing sample projects and a timeline on macOS">
+  <meta property="og:url" content="https://backpackerdz.github.io/Tracker/">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://backpackerdz.github.io/Tracker/">
+  <link rel="icon" type="image/png" href="tracker.png">
+  <link rel="apple-touch-icon" href="tracker.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+  <title>Tracker — Free, private time tracking for Mac</title>
+</head>
+<body id="top">
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.6 11.6 0 0 0-3.67 22.61c.58.11.79-.25.79-.56v-2.17c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.72 1.26 3.38.96.1-.75.4-1.26.74-1.55-2.57-.29-5.28-1.29-5.28-5.73 0-1.26.45-2.3 1.19-3.11-.12-.3-.52-1.47.12-3.07 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.8 0c2.21-1.5 3.18-1.19 3.18-1.19.64 1.6.24 2.77.12 3.07.75.81 1.2 1.85 1.2 3.11 0 4.45-2.71 5.43-5.29 5.72.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap nav">
+    <a class="brand" href="#top"><img src="tracker.png" width="48" height="48" alt="">Tracker</a>
+    <nav aria-label="Main"><a href="#preview">Preview</a><a href="#features">Features</a><a href="#install">Install</a><a href="#faq">FAQ</a></nav>
+    <a class="github" href="https://github.com/BackPackerDz/Tracker"><svg aria-hidden="true"><use href="#github"/></svg>GitHub<svg aria-hidden="true"><use href="#external"/></svg></a>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="headline">
+      <div class="horizon" aria-hidden="true"><canvas></canvas></div>
+      <div class="intro">
+        <a class="release" href="https://github.com/BackPackerDz/Tracker/releases/tag/v0.6.0"><span></span>Tracker 0.6.0 &nbsp;·&nbsp; Free &amp; open source <span aria-hidden="true">›</span></a>
+        <h1 id="headline">Your day, <em>in focus.</em></h1>
+        <p>See where your time goes across apps and websites.<br> Automatic time tracking that keeps your history on your Mac.</p>
+        <div class="actions">
+          <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.6.0/Tracker-0.6.0-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download for Mac</a>
+          <a class="secondary" href="#install">Installation guide <span aria-hidden="true">↓</span></a>
+        </div>
+        <p class="requirements">Apple silicon · macOS 14+ · <a href="#install">Preview without Apple notarization</a></p>
+      </div>
+      <figure id="preview" aria-label="Interactive screenshot gallery">
+        <div class="window">
+          <a id="zoom" href="day.png" aria-label="Enlarge the current screenshot">
+            <img id="shot" src="day.png" alt="Daily timeline of sample app activity grouped by project" width="2160" height="1460" fetchpriority="high">
+            <span class="expand"><svg aria-hidden="true"><use href="#expand"/></svg></span>
+          </a>
+        </div>
+        <figcaption>
+          <div class="views" role="group" aria-label="Choose a screenshot">
+            <a href="day.png" aria-current="true" data-alt="Daily timeline of sample app activity grouped by project">Day</a>
+            <a href="week.png" data-alt="Weekly activity by app and site in dark mode">Week</a>
+            <a href="insights.png" data-alt="Daily focus score, hourly activity and uninterrupted sessions">Insights</a>
+            <a href="comparison.png" data-alt="Weekly focus insights and previous week comparison in dark mode">Trends</a>
+          </div>
+          <span>Sample data · <span id="caption" aria-live="polite">Day view</span></span>
+        </figcaption>
+      </figure>
+    </section>
+    <section id="features" class="wrap section features">
+      <div>
+        <p class="eyebrow">While you work</p>
+        <h2>A quick look<br> between tasks.</h2>
+        <p>Click the time in your menu bar to see your day so far. Start a focus session, pause tracking or take a break without opening the dashboard.</p>
+        <dl>
+          <dt>Group time by project</dt>
+          <dd>Set rules for apps and domains, or assign a whole stretch of your timeline in one drag.</dd>
+          <dt>Protect your focus</dt>
+          <dd>Set daily goals and cover distracting sites during a focus timer. Allow a site for five minutes when you need it.</dd>
+          <dt>Choose what to track</dt>
+          <dd>Website tracking, Linear issue IDs and calendar access are opt-in. History stays in a local database you control.</dd>
+        </dl>
+      </div>
+      <div class="showcase">
+        <img loading="lazy" class="menu-shot" src="menu.png" width="696" height="1116" alt="Menu bar panel showing sample daily activity, focus score and timers">
+        <img loading="lazy" class="widget-shot" src="widget.png" width="620" height="140" alt="Floating widget showing active and focused time with goal progress">
+      </div>
+    </section>
+    <section id="install" class="install section">
+      <div class="wrap">
+        <p class="eyebrow">Install Tracker 0.6.0</p>
+        <h2>Get started on your Mac.</h2>
+        <p class="note"><strong>Preview build.</strong> This disk image is locally signed and has not been notarized by Apple. Gatekeeper may block it. You can build from source below or wait for a notarized release.</p>
+        <div class="options">
+          <article>
+            <h3>Download the disk image</h3>
+            <p>Apple silicon · macOS 14 or later</p>
+            <ol>
+              <li>Quit any running copy of Tracker.</li>
+              <li>Open the DMG and drag Tracker to Applications.</li>
+              <li>Eject the disk. Open Tracker from Applications and choose <strong>Start tracking</strong> or <strong>Explore demo</strong>.</li>
+            </ol>
+            <div class="install-links">
+              <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.6.0/Tracker-0.6.0-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download DMG</a>
+              <a href="https://github.com/BackPackerDz/Tracker/releases/download/v0.6.0/SHA256SUMS.txt">SHA-256</a>
+            </div>
+          </article>
+          <article id="source">
+            <h3>Build from source</h3>
+            <p>macOS 14+ · Xcode with Swift 5.10 or later</p>
+            <p>Quit Tracker. Run these commands in Terminal to build the tagged release and install it in your own Applications folder. Open Tracker from there.</p>
+            <pre><code id="command">git clone --depth 1 --branch v0.6.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.6.0 &amp;&amp;
+cd Tracker-0.6.0 &amp;&amp; ./scripts/install.sh</code></pre>
+            <div class="install-links">
+              <button id="copy" type="button" hidden>Copy commands</button>
+              <a href="https://github.com/BackPackerDz/Tracker/blob/v0.6.0/scripts/install.sh">Read the script</a>
+            </div>
+            <span id="copied" role="status"></span>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="wrap section faq" id="faq">
+      <div><p class="eyebrow">FAQ</p><h2>Before you start.</h2></div>
+      <div>
+        <details><summary>Is Tracker free?</summary><p>Yes. Tracker is open source under the MIT license. You can use it without a subscription or account.</p></details>
+        <details><summary>What does Tracker record?</summary><p>App names and identifiers, time intervals and projects. It pauses when you are idle. Optional website tracking saves hostnames. Optional Linear matching saves issue IDs. Tracker takes no screenshots and records no keystrokes. <a href="https://github.com/BackPackerDz/Tracker#privacy">Read the privacy details</a>.</p></details>
+        <details><summary>Do I need Apple Intelligence?</summary><p>No. Timelines, focus scores, goals, rules and basic summaries work on macOS 14 and later. On compatible Macs with macOS 26 and Apple Intelligence enabled, you can classify unknown sites and request an on-device summary.</p></details>
+        <details><summary>How do I connect Google Calendar?</summary><p>Add your Google account under System Settings → Internet Accounts and enable Calendars. In Tracker, open Settings → Connections, grant calendar access and select your calendar. Scheduled time is shown separately from recorded activity.</p></details>
+        <details><summary>Where is my widget?</summary><p>Start tracking or click Widget in Tracker. Drag the waveform to move the widget. Press ⇧⌘K in Tracker to bring it back, or ⇧⌘J to open today's stats.</p></details>
+        <details><summary>Can I keep my history when updating?</summary><p>Yes. Quit the old copy before replacing it. Your history lives separately in your Mac’s Application Support folder. Remove old copies of the app to avoid launching the wrong version.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#top"><img src="tracker.png" width="38" height="38" alt="">Tracker</a>
+    <a href="https://github.com/BackPackerDz/Tracker/releases">Releases</a>
+    <a href="https://github.com/BackPackerDz/Tracker/issues">Report an issue</a>
+    <a href="https://github.com/BackPackerDz/Tracker/blob/main/LICENSE">MIT License</a>
+  </footer>
+  <dialog aria-label="Full-size screenshot"><button type="button" aria-label="Close screenshot">×</button><img alt=""></dialog>
+</body>
+</html>

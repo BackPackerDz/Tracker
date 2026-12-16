@@ -30,6 +30,14 @@ enum EntryPoint {
             return
         }
         #endif
+        // A downloaded update and a local build share the same activity store.
+        // Keep a second copy from starting a second recorder.
+        if Bundle.main.bundleURL.pathExtension == "app", let id = Bundle.main.bundleIdentifier,
+           let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .first(where: { !$0.isTerminated && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) {
+            other.activate(options: [])
+            return
+        }
         TrackerApp.main()
     }
 }
@@ -69,7 +77,7 @@ struct TrackerApp: App {
                 Button("Show widget here") { model.showWidgetHere() }
                     .keyboardShortcut("k", modifiers: [.command, .shift]).disabled(example != nil)
                 Button("Hide widget") { model.hideWidget() }
-                    .disabled(!model.preferences.showWidget || example != nil)
+                    .disabled(!model.shouldShowWidget || example != nil)
                 Divider()
                 Button(model.enabled ? "Pause tracking" : "Start tracking") { model.toggleTracking() }
                     .keyboardShortcut("t", modifiers: [.command,.shift]).disabled(example != nil)
