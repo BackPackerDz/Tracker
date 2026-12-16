@@ -34,13 +34,16 @@ struct LocalSummary {
         #if canImport(FoundationModels) && compiler(>=6.2)
         if #available(macOS 26.0, *), LocalIntelligence.available {
             let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: """
-                Respond in English in two short sentences without headings or Markdown.
-                Summarize the facts and give one specific, kind suggestion.
+                The app already displays all numeric statistics. Respond in English in two short sentences.
+                Describe one pattern qualitatively and offer one practical suggestion based on it.
+                Do not use numbers, percentages, durations, headings or Markdown.
                 Do not infer a job, personal state or comparisons to other periods.
-                Use only the durations supplied. Deep work is part of focus time.
+                Distractions are a duration. Deep work is part of focus time.
                 """)
             let response = try await session.respond(to: facts, options: GenerationOptions(sampling: .greedy, maximumResponseTokens: 180))
-            return response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, !text.contains(where: \.isNumber) else { return nil }
+            return text
         }
         #endif
         return nil

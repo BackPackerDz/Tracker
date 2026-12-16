@@ -97,6 +97,9 @@ struct ActivityLog: View {
                                         .font(.system(size: 12, design: .monospaced)).foregroundStyle(Ink.secondary)
                                     AppGlyph(activity: b.activity)
                                     Text(b.activity.source).lineLimit(1).truncationMode(.middle)
+                                    if let issue = b.activity.issueID {
+                                        Text(issue).font(.caption.monospaced()).foregroundStyle(Ink.accent)
+                                    }
                                     Spacer(minLength: 2)
                                     Text(Fmt.duration(b.seconds)).monospacedDigit().font(.callout)
                                     Circle().fill(Ink.group(Ink.key(b,model),model: model)).frame(width: 8,height: 8)
@@ -130,6 +133,9 @@ struct ActivityLog: View {
             HStack {
                 AppGlyph(activity: block.activity)
                 Text(block.activity.source).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                if let issue = block.activity.issueID {
+                    Text(issue).font(.callout.monospaced()).foregroundStyle(Ink.accent).textSelection(.enabled)
+                }
                 Spacer()
                 Text(Fmt.duration(block.seconds)).fontWeight(.semibold).monospacedDigit()
             }

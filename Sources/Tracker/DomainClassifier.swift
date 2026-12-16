@@ -7,7 +7,7 @@ import FoundationModels
 @available(macOS 26.0, *)
 @Generable
 private enum Category: String {
-    case other, career, development, research, writing, design, communication, meetings, social, entertainment
+    case other, career, development, research, writing, design, communication, meetings, planning, social, entertainment
 }
 
 @available(macOS 26.0, *)
@@ -63,6 +63,7 @@ struct DomainClassifier {
                 development: software development, API docs, developer tools, coding frameworks and UI protocols.
                 research: reference and learning, search, AI assistants.
                 writing: documents and notes. design: graphic design tools. communication: email and messages. meetings: video calls.
+                planning: issue tracking and project management.
                 social: personal social networks and forums. entertainment: streaming and games.
                 A professional network belongs to career, not social. If you do not recognize the hostname, use unknown and other.
                 """)

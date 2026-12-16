@@ -5,12 +5,14 @@ public struct Activity: Equatable, Codable, Sendable {
     public var bundle: String
     public var domain: String
     public var project: String
+    public var issueID: String?
 
-    public init(app: String, bundle: String = "", domain: String = "", project: String = "") {
+    public init(app: String, bundle: String = "", domain: String = "", project: String = "", issueID: String? = nil) {
         self.app = app
         self.bundle = bundle
         self.domain = domain
         self.project = project
+        self.issueID = issueID
     }
 
     public var source: String { domain.isEmpty ? app : domain }

@@ -18,6 +18,11 @@ struct Preferences: Codable {
     var widgetVisible: Bool?
     var activeGoalMinutes: Int?
     var focusGoalMinutes: Int?
+    var linearEnabled: Bool?
+    var linearTeam: String?
+    var meetingCalendarID: String?
+    var shieldEnabled: Bool?
+    var shieldDomains: Set<String>?
 
     var showWidget: Bool { widgetVisible ?? true }
     var activeGoal: Int { max(15, activeGoalMinutes ?? 480) }
@@ -92,11 +97,18 @@ final class Capture {
         guard Classification.classify(activity, rules: rules) != nil else { return nil }
         var title: String?
         let browser = Browser(rawValue: bundle)
+        let team = preferences.linearTeam ?? ""
         if let browser, preferences.domainsEnabled(for: browser) {
-            guard let host = domain(for: browser, pid: app.processIdentifier) else { return nil }
+            guard let url = activeURL(for: browser, pid: app.processIdentifier),
+                  let host = Classification.domain(from: url) else { return nil }
             activity.domain = host
+            if preferences.linearEnabled == true {
+                activity.issueID = LinearIssue.fromURL(url, team: team)
+            }
         }
-        if preferences.titleRules, rules.contains(where: { $0.field == .title }),
+        let matchIssueTitle = preferences.linearEnabled == true && !team.isEmpty &&
+            (name == "Linear" || ActivityCategory.detect(activity) == .development)
+        if preferences.titleRules, matchIssueTitle || rules.contains(where: { $0.field == .title }),
            browser == nil || !activity.domain.isEmpty {
             if AXIsProcessTrusted() {
                 title = windowTitle(pid: app.processIdentifier)
@@ -104,18 +116,21 @@ final class Capture {
                 warning = "Allow Tracker in Accessibility to use window title rules."
             }
             if title == nil && rules.contains(where: { $0.field == .title && $0.exclude }) { return nil }
+            if matchIssueTitle, activity.issueID == nil, let title {
+                activity.issueID = LinearIssue.firstID(in: title, team: team)
+            }
         }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else { return nil }
         return Classification.classify(activity, title: title, rules: rules)
     }
 
-    private func domain(for browser: Browser, pid: pid_t) -> String? {
+    private func activeURL(for browser: Browser, pid: pid_t) -> String? {
         if browser == .firefox {
             guard AXIsProcessTrusted(), let url = firefoxURL(pid: pid) else {
                 warning = "Firefox page unavailable. Check Accessibility permissions or turn off website tracking for Firefox."
                 return nil
             }
-            return Classification.domain(from: url)
+            return url
         }
         if scripts[browser] == nil, let source = browser.script {
             scripts[browser] = NSAppleScript(source: source)
@@ -126,7 +141,7 @@ final class Capture {
             warning = "\(browser.name) unavailable. Check Automation in System Settings."
             return nil
         }
-        return Classification.domain(from: value)
+        return value
     }
 
     private func attribute(_ name: String, of element: AXUIElement) -> CFTypeRef? {

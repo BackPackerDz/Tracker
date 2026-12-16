@@ -34,6 +34,15 @@ struct TodayPanel: View {
                     }.padding(.vertical, 11)
                         .background(Ink.rail, in: RoundedRectangle(cornerRadius: 12))
                     GoalProgress(report: report, preferences: model.preferences)
+                    if !model.meetingCalendar.slots.isEmpty {
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            if let event = model.todayMeetings.currentOrNext(at: context.date) {
+                                let live = event.start <= context.date
+                                Label(live ? "Scheduled meeting until \(Fmt.clock(event.end))" : "Next meeting at \(Fmt.clock(event.start))",
+                                      systemImage: "calendar").font(.callout)
+                            }
+                        }
+                    }
                     if report.active > 0 {
                         breakdown(report)
                     } else {
@@ -128,7 +137,7 @@ struct TodayPanel: View {
         let rows = report.totals.sorted {
             $0.value == $1.value ? $0.key.rawValue < $1.key.rawValue : $0.value > $1.value
         }
-        let shown = Array(rows.prefix(5))
+        let shown = Array(rows.prefix(model.meetingCalendar.slots.isEmpty ? 5 : 4))
         let remaining = rows.dropFirst(shown.count)
         let rest = remaining.reduce(0) { $0 + $1.value }
         return VStack(alignment: .leading, spacing: 9) {

@@ -28,6 +28,11 @@ public final class History {
             )
             """)
         try execute("CREATE INDEX IF NOT EXISTS by_end ON blocks(end)")
+        var hasIssueColumn = false
+        try execute("PRAGMA table_info(blocks)") { row in
+            if String(cString: sqlite3_column_text(row, 1)) == "issue" { hasIssueColumn = true }
+        }
+        if !hasIssueColumn { try execute("ALTER TABLE blocks ADD COLUMN issue TEXT NOT NULL DEFAULT ''") }
         try execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         try execute("CREATE TABLE IF NOT EXISTS inferred_domains(domain TEXT PRIMARY KEY, category TEXT NOT NULL)")
     }
@@ -78,19 +83,20 @@ public final class History {
             tail?.end = block.end
         } else {
             let a = block.activity
-            try execute("INSERT INTO blocks(start,end,app,bundle,domain,project) VALUES(?,?,?,?,?,?)",
-                        [.time(block.start), .time(block.end), .text(a.app), .text(a.bundle), .text(a.domain), .text(a.project)])
+            try execute("INSERT INTO blocks(start,end,app,bundle,domain,project,issue) VALUES(?,?,?,?,?,?,?)",
+                        [.time(block.start), .time(block.end), .text(a.app), .text(a.bundle), .text(a.domain), .text(a.project), .text(a.issueID ?? "")])
             tail = Block(id: sqlite3_last_insert_rowid(db), start: block.start, end: block.end, activity: a)
         }
     }
 
     public func blocks(in range: DateInterval) throws -> [Block] {
         var blocks: [Block] = []
-        try execute("SELECT id,start,end,app,bundle,domain,project FROM blocks WHERE end>? AND start<? ORDER BY start,id",
+        try execute("SELECT id,start,end,app,bundle,domain,project,issue FROM blocks WHERE end>? AND start<? ORDER BY start,id",
                     [.time(range.start), .time(range.end)]) { s in
             func text(_ index: Int32) -> String { String(cString: sqlite3_column_text(s, index)) }
             func date(_ index: Int32) -> Date { Date(timeIntervalSince1970: sqlite3_column_double(s, index)) }
-            let activity = Activity(app: text(3), bundle: text(4), domain: text(5), project: text(6))
+            let activity = Activity(app: text(3), bundle: text(4), domain: text(5), project: text(6),
+                                    issueID: text(7).isEmpty ? nil : text(7))
             if let b = Block(id: sqlite3_column_int64(s, 0), start: date(1), end: date(2), activity: activity).clipped(to: range) {
                 blocks.append(b)
             }

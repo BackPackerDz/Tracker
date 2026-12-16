@@ -120,12 +120,15 @@ enum PreviewChecks {
         for block in model.blocks {
             try! store.append(Block(start: block.start + offset, end: block.end + offset, activity: block.activity))
         }
-        let menuModel = TrackerModel(store: store)
+        let menuModel = TrackerModel(store: store, activitySource: { _ in nil })
+        menuModel.toggleTracking()
         let panel = TodayPanel(model: menuModel) {}
         let size = NSHostingView(rootView: panel).fittingSize
         precondition(size.width == 348 && size.height < 600)
         snapshot(panel, "menu", width: size.width, height: size.height)
         snapshot(panel, "menu-dark", dark: true, width: size.width, height: size.height)
+        snapshot(WidgetView(model: menuModel) {}, "widget", dark: true, width: 310, height: 70)
+        menuModel.toggleTracking()
         snapshot(Dashboard(model: model) {}, "day")
         model.showInsights = true
         snapshot(Dashboard(model: model) {}, "insights")
@@ -144,6 +147,7 @@ enum PreviewChecks {
             $0.reminders = true
         }
         snapshot(PreferencesView(model: model, page: 3), "automation", width: 610, height: 560)
+        snapshot(PreferencesView(model: model, page: 4), "connections", width: 610, height: 560)
         snapshot(PreferencesView(model: model, page: 2), "privacy", width: 610, height: 560)
         precondition(!model.enabled)
         model.clear()

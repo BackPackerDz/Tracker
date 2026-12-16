@@ -10,6 +10,12 @@ enum Session: String {
 @MainActor @Observable
 final class TrackerModel: NSObject {
     private let capture = Capture()
+    private let activitySource: ((Preferences) -> Activity?)?
+    let meetingCalendar = MeetingCalendar()
+    @ObservationIgnored private lazy var shield = FocusShield(model: self)
+    @ObservationIgnored private var focusPolicy = FocusPolicy()
+    private(set) var blockedHost: String?
+    private(set) var focusIssueID: String?
     private var recorder = Recorder()
     private var history: History?
     private let classifier: DomainClassifier
@@ -27,6 +33,15 @@ final class TrackerModel: NSObject {
     @ObservationIgnored private var todayRange = Period.day.interval(for: Date())
     private(set) var todayBlocks: [Block] = []
     var todayReport: Productivity { Productivity(todayBlocks, overrides: categories) }
+    var todayMeetings: MeetingSummary {
+        MeetingSummary(slots: meetingCalendar.slots, during: todayRange, blocks: todayBlocks)
+    }
+
+    private func refreshCalendar() {
+        guard !sample else { return }
+        let ranges = range.start <= todayRange.start && range.end >= todayRange.end ? [range] : [range, todayRange]
+        meetingCalendar.refresh(id: preferences.meetingCalendarID, during: ranges)
+    }
     var widgetRevision = 0
 
     func showWidgetHere() {
@@ -65,7 +80,9 @@ final class TrackerModel: NSObject {
         URL.applicationSupportDirectory.appending(path: "Tracker", directoryHint: .isDirectory).appending(path: "history.sqlite")
     }
 
-    init(sample: Bool = false, store: History? = nil, classifier: DomainClassifier = DomainClassifier()) {
+    init(sample: Bool = false, store: History? = nil, classifier: DomainClassifier = DomainClassifier(),
+         activitySource: ((Preferences) -> Activity?)? = nil) {
+        self.activitySource = activitySource
         self.classifier = classifier
         self.sample = sample
         super.init()
@@ -245,6 +262,9 @@ final class TrackerModel: NSObject {
                 resetReminders()
             }
             preferences = copy
+            refreshCalendar()
+            if copy.linearEnabled != true { focusIssueID = nil }
+            if copy.shieldEnabled != true { focusPolicy = FocusPolicy() }
             if changedCategories { combineCategories() }
             if changedAI {
                 if copy.classifyDomains == true { classifyVisibleDomains() }
@@ -281,6 +301,7 @@ final class TrackerModel: NSObject {
     }
 
     func clear() {
+        cancelSession(resumeTracking: false)
         forgetInferences()
         enabled = false
         previousRange = nil
@@ -296,13 +317,15 @@ final class TrackerModel: NSObject {
         do { try history?.clear(); refresh() } catch { fail(error) }
     }
 
-    func startSession(_ kind: Session) {
+    func startSession(_ kind: Session, issueID: String? = nil) {
         guard !sample else { return }
-        cancelSession(resumeTracking: kind != .rest)
+        cancelSession(resumeTracking: false)
         if kind == .rest { finishInterval(); resetReminders() }
         session = kind
+        if kind == .focus, preferences.linearEnabled == true { focusIssueID = issueID }
         remaining = 60 * (kind == .focus ? preferences.focusMinutes : preferences.breakMinutes)
         deadline = Date().addingTimeInterval(Double(remaining))
+        if kind == .focus { tick() }
         updateTimer()
         let end = deadline
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
@@ -322,20 +345,22 @@ final class TrackerModel: NSObject {
     }
 
     func cancelSession(resumeTracking: Bool = true) {
-        let wasResting = session == .rest
+        let hadSession = session != nil
         if !sample, Bundle.main.bundleURL.pathExtension == "app" {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["session"])
         }
         session = nil
+        resetFocus()
         deadline = nil
         finished = nil
         remaining = 0
         // Start a fresh interval now, even if tracking stops before the next heartbeat.
-        if wasResting && resumeTracking && running { tick() }
+        if hadSession && resumeTracking && running { tick() }
         updateTimer()
     }
 
     private func fail(_ error: Error) {
+        resetFocus()
         enabled = false
         recorder.reset()
         current = nil
@@ -363,6 +388,7 @@ final class TrackerModel: NSObject {
                 } else {
                     try reloadToday()
                 }
+                refreshCalendar()
             }
             hasHistory = result.isEmpty ? try history?.hasActivity() == true : true
             if result != blocks {
@@ -405,6 +431,7 @@ final class TrackerModel: NSObject {
             if remaining == 0 {
                 finished = session
                 session = nil
+                resetFocus()
                 self.deadline = nil
                 if NSApp.isActive { NSSound.beep() }
                 updateTimer()
@@ -426,12 +453,24 @@ final class TrackerModel: NSObject {
             resetReminders()
             updateTimer()
         }
-        guard running else { return }
-        let idleFor = Capture.idle
+        guard running else { hideShield(); return }
+        let idleFor = activitySource == nil ? Capture.idle : 0
         let threshold = Double(preferences.idleMinutes * 60)
         idle = idleFor >= threshold
-        let value = idle ? nil : capture.read(preferences)
+        var value = idle ? nil : (activitySource ?? capture.read)(preferences)
         warning = idle ? nil : capture.warning
+        if let activity = value, session == .focus, preferences.shieldEnabled == true,
+           focusPolicy.shouldCover(activity, at: now, domains: preferences.shieldDomains ?? [], overrides: categories),
+           shield.cover(activity) {
+            blockedHost = activity.domain
+            value = nil
+        } else {
+            hideShield()
+        }
+        if let issue = focusIssueID, let activity = value, activity.issueID == nil,
+           ActivityCategory.detect(activity, overrides: categories) == .development {
+            value?.issueID = issue
+        }
         let interval = recorder.observe(value, at: now, idleFor: idleFor, threshold: threshold)
         current = value
         if let interval {
@@ -444,6 +483,23 @@ final class TrackerModel: NSObject {
     private func resetReminders() {
         reminders = ReminderEngine()
         suggestion = nil
+    }
+
+    private func hideShield() {
+        if blockedHost != nil { shield.hide(); blockedHost = nil }
+    }
+
+    private func resetFocus() {
+        hideShield()
+        focusPolicy = FocusPolicy()
+        focusIssueID = nil
+    }
+
+    func allowSite() {
+        guard let blockedHost else { return }
+        focusPolicy.allow(blockedHost, at: Date())
+        hideShield()
+        tick()
     }
 
     private func checkReminder(_ block: Block) {
@@ -476,7 +532,8 @@ final class TrackerModel: NSObject {
     }
 
     private func finishInterval(until cutoff: Date? = nil) {
-        if let b = recorder.observe(nil, at: Date(), idleFor: Capture.idle,
+        hideShield()
+        if let b = recorder.observe(nil, at: Date(), idleFor: activitySource == nil ? Capture.idle : 0,
                                     threshold: Double(preferences.idleMinutes * 60)) {
             let end = min(b.end, cutoff ?? scheduleState.shift?.end ?? b.end)
             if b.start < end { commit(Block(start: b.start, end: end, activity: b.activity)) }

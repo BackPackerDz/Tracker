@@ -55,6 +55,9 @@ final class TrackerMenuBar: NSObject, NSPopoverDelegate {
     init(model: TrackerModel, openDashboard: @escaping () -> Void) {
         self.model = model
         super.init()
+        // Suggest a spot in the right half of a crowded menu bar. AppKit owns the
+        // layout and a position chosen by the user always takes precedence.
+        UserDefaults.standard.register(defaults: ["NSStatusItem Preferred Position Tracker": 300])
         item.autosaveName = "Tracker"
         let button = item.button
         button?.target = self
@@ -74,6 +77,15 @@ final class TrackerMenuBar: NSObject, NSPopoverDelegate {
             else { popover.show(relativeTo: view.bounds, of: view, preferredEdge: .minY) }
         }
         update()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.checkPlacement() }
+    }
+
+    private func checkPlacement() {
+        guard let window = item.button?.window, let screen = window.screen ?? NSScreen.main else { return }
+        let area = screen.auxiliaryTopRightArea ?? screen.frame
+        let fits = area.minX <= window.frame.minX && area.maxX >= window.frame.maxX && area.contains(NSPoint(x: window.frame.midX, y: window.frame.midY))
+        let onscreen = window.occlusionState.contains(.visible)
+        log.notice("Menu bar layout. Inside usable area = \(fits), visible = \(window.isVisible), unoccluded = \(onscreen), width = \(Int(window.frame.width)), distance to right = \(Int(screen.frame.maxX - window.frame.minX))")
     }
 
     @objc private func toggleFromButton() {
@@ -122,7 +134,10 @@ final class TrackerMenuBar: NSObject, NSPopoverDelegate {
                 button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Tracker")
             }
             if button.title != title { button.title = title }
-            button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+            // Keep the elapsed time readable even on displays with a camera housing.
+            let compact = NSScreen.screens.contains { $0.auxiliaryTopRightArea != nil && $0.frame.width < 1700 }
+            button.imagePosition = title.isEmpty ? .imageOnly : compact ? .noImage : .imageLeading
+            button.appearsDisabled = compact && !title.isEmpty && (!model.running || model.idle) && model.session == nil
             let detail = model.session?.rawValue ?? metric.label
             let hint = "Tracker · \(status)" + (title.isEmpty ? "" : " · \(detail) \(title)")
             button.toolTip = hint

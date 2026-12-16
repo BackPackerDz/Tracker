@@ -1,7 +1,7 @@
 import Foundation
 
 public enum ActivityCategory: String, CaseIterable, Codable, Sendable {
-    case development, writing, design, research, communication, meetings, career, social, entertainment, other
+    case development, writing, design, research, communication, meetings, planning, career, social, entertainment, other
 
     public enum Kind { case focus, neutral, distraction }
     public var kind: Kind {
@@ -13,6 +13,7 @@ public enum ActivityCategory: String, CaseIterable, Codable, Sendable {
     }
 
     private static let apps: [String: Self] = [
+        "linear": .planning,
         "android studio": .development, "xcode": .development, "visual studio code": .development,
         "code": .development, "cursor": .development, "terminal": .development, "iterm2": .development,
         "warp": .development, "intellij idea": .development, "sublime text": .development,
@@ -29,6 +30,7 @@ public enum ActivityCategory: String, CaseIterable, Codable, Sendable {
         "netflix": .entertainment, "youtube": .entertainment, "tv": .entertainment
     ]
     private static let domains: [String: Self] = [
+        "linear.app": .planning,
         "github.com": .development, "gitlab.com": .development, "localhost": .development,
         "bitbucket.org": .development, "stackoverflow.com": .development,
         "docs.google.com": .writing, "notion.so": .writing, "figma.com": .design, "canva.com": .design,

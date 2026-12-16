@@ -5,11 +5,11 @@
 
 Tracker shows where your time went. It follows the active app, groups activity into a timeline, and lets you assign blocks to projects. See when you had uninterrupted time, compare your week with the last one and get a summary on your Mac. No account or server is required.
 
-**[Download for Apple Silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.2.0/Tracker-0.2.0-macOS-arm64.zip)** · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.2.0) · [Build from source](#build-from-source)
+**[Download for Apple Silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.5.0/Tracker-0.5.0-macOS-arm64.zip)** · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.5.0) · [Build from source](#build-from-source)
 
 ![Day view showing 6 hours and 47 minutes of activity, a project breakdown, and a selected GitHub entry](docs/day.png)
 
-*Screenshots use sample data. The English interface is available in the v0.5 source build. The older download uses different labels.*
+*All screenshots use sample data.*
 
 ## Get started
 
@@ -27,7 +27,11 @@ Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launc
 
 The floating widget sits below the menu bar. Drag the waveform to move it, click the time to see your statistics or use the × to hide it. Click **Widget** in Tracker or press **⇧⌘K** while Tracker is active to bring it back to the top right of your current screen. **Settings → Tracking** lets you change the daily goals of eight active hours and four focused hours.
 
-Click the waveform or press **⇧⌘J** while Tracker is active. The panel shows today's active time, focus, deep work, distractions, focus score and leading categories. Its totals follow the local calendar day, even while the dashboard shows another date or a filtered list. Pause or resume tracking, start a focus or break timer, or choose **Insights** for today's full report.
+<img src="docs/widget.png" width="310" alt="Floating widget with active time, focus and two progress bars">
+
+Click the **time or waveform in the macOS menu bar**. On smaller displays with a camera notch, look for a number such as **1h56**. You can also press **⇧⌘J** while Tracker is active. The panel shows today's activity even while the dashboard shows another date or a filtered list. Pause or resume tracking, start a focus or break timer, or choose **Insights** for today's full report.
+
+<img src="docs/menu.png" width="348" alt="Menu bar panel with today's activity, goals, categories and timer controls">
 
 Choose **Settings → Tracking → Menu bar** to show active time, focused time, focus score or just the icon. A running timer replaces the number until the session ends. The icon-only setting keeps the menu bar compact throughout.
 
@@ -48,7 +52,7 @@ Tracker estimates focus from the apps and domains you use. You can change a sour
 
 **View summary** shows a numerical summary. On compatible Macs with macOS 26 and Apple Intelligence available, you can request an English summary using the on-device model. It receives aggregate durations and counts only. Generated text may be inaccurate. The numerical summary works without AI.
 
-### Optional website classification (source builds after v0.2.0)
+### Optional website classification
 
 On macOS 26 with Apple Intelligence available, turn on **Settings → Privacy → Classify unknown websites**. Website tracking is a separate opt-in for each browser. Tracker processes recorded domains in the displayed period and its comparison period, then checks new domains as they are recorded.
 
@@ -62,6 +66,15 @@ In **Settings → Automation**, you can launch Tracker at login and separately c
 
 Optional reminders suggest a break after 45 minutes of focus or a return to work after two minutes of distraction. Adjust either threshold in settings. They appear in Tracker and can use system notifications when permitted. They never block apps.
 
+**Focus shield** is a separate option in **Automation**. During a focus timer, Tracker can cover social media, entertainment and extra domains you specify, including their subdomains. It requires active tracking and website access for the foreground browser. Covered time is excluded. Switch tabs, end focus or allow the current hostname for five minutes. The overlay leaves audio, network access and keyboard shortcuts available. Excluded sites, unreadable pages and very small windows cannot be covered.
+
+## Connect your work
+
+Both options in **Settings → Connections** start off. They work locally without API tokens.
+
+- **Google Calendar.** [Add Google to Calendar on your Mac](https://support.google.com/calendar/answer/99358?hl=en), click **Connect calendars** and select a calendar. macOS requires full calendar access for reading events. Tracker never edits events. The menu shows the current or next scheduled meeting. Insights compares scheduled time with tracked activity during those slots. Busy events with guests or a supported meeting link qualify. Free, canceled, declined and all-day events are skipped. Overlaps count once toward duration. Scheduled time never adds activity or implies attendance. Tracker saves the calendar identifier and keeps time slots in memory.
+- **Linear.** Enable **Track issue IDs** and website tracking for your browser. Tracker extracts the issue ID from Linear issue pages. An optional team key also matches IDs in GitHub branch paths and, with title matching enabled, in Linear and development tools. Open **Insights** to see totals or choose **Focus on issue** to tag development time during a timer. Explicitly detected IDs take priority. Projects stay independent. Turning the option off stops new matches and preserves previous entries. Tracker never posts to Linear.
+
 ## Review your week
 
 Switch between projects and apps to see how you split your time. Select a day to inspect individual entries.
@@ -71,7 +84,7 @@ Switch between projects and apps to see how you split your time. Select a day to
 ## Privacy
 
 - **Default capture** records app names, bundle identifiers, times, and projects. Tracker takes no screenshots and records no keystrokes. It pauses after five minutes of inactivity by default. The time before that threshold counts as active.
-- **Website tracking** is off by default and enabled per browser under **Privacy**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Only the domain is kept. When enabled, missing permissions or unavailable page metadata can leave gaps.
+- **Website tracking** is off by default and enabled per browser under **Privacy**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Tracker keeps the hostname and, if enabled, the Linear issue ID. Missing permissions or unavailable page metadata can leave gaps.
 - **Private browsing** requires care. With domains enabled, Chrome and Brave skip non-normal windows. Safari, Firefox and Arc may include private sites. Leave domains off to record only the browser app or exclude that browser entirely.
 - **Window title rules** require Accessibility. Matching happens in memory. Tracker saves your keywords and discards window titles. The five supported browsers also require domain tracking for title rules.
 - **Local storage** uses SQLite at `~/Library/Application Support/Tracker/history.sqlite`. Tracker does not separately encrypt the database. Clearing activity keeps settings, including projects, rules, schedules and category corrections that can identify apps or domains.

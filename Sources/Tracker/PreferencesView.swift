@@ -32,6 +32,8 @@ struct PreferencesView: View {
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var notificationNote: String?
+    @State private var team = ""
+    @State private var domain = ""
     @Environment(\.scenePhase) private var scenePhase
 
     init(model: TrackerModel, page: Int = 0) {
@@ -55,6 +57,7 @@ struct PreferencesView: View {
             Picker("Section", selection: $page) {
                 Text("Tracking").tag(0)
                 Text("Automation").tag(3)
+                Text("Connections").tag(4)
                 Text("Rules").tag(1)
                 Text("Privacy").tag(2)
             }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, 20).padding(.bottom, 14)
@@ -64,6 +67,7 @@ struct PreferencesView: View {
                 case 1: rules
                 case 2: privacy
                 case 3: automation
+                case 4: connections
                 default: tracking
                 }
             }.formStyle(.grouped)
@@ -101,7 +105,7 @@ struct PreferencesView: View {
                     Text(metric.label).tag(metric)
                 }
             }
-            Text("Click the menu bar icon for today's stats. During a session the timer replaces the value. Closing the window keeps tracking active. Quitting stops tracking.")
+            Text("Click the time or icon in the menu bar for today's stats, or press ⇧⌘J in Tracker. During a session the timer replaces the value. Quitting stops tracking.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Timer") {
@@ -185,7 +189,7 @@ struct PreferencesView: View {
 
     @ViewBuilder private var privacy: some View {
         Section {
-            Text("Tracker keeps only the active hostname. Chrome and Brave skip private windows. Safari, Arc and Firefox can include private browsing.")
+            Text("Tracker keeps the active hostname and, if enabled, the Linear issue ID. Chrome and Brave skip private windows. Safari, Arc and Firefox can include private browsing.")
                 .foregroundStyle(.secondary).font(.callout)
             ForEach(Browser.allCases, id: \.self) { browser in
                 Toggle(browser.name, isOn: Binding(get: { model.preferences.domainsEnabled(for: browser) }, set: { enabled in
@@ -224,7 +228,7 @@ struct PreferencesView: View {
                 .onChange(of: model.preferences.titleRules) { _, enabled in
                     if enabled { Capture.requestAccessibility() }
                 }
-            Text("Title rules require Accessibility. Matching happens in memory. Only your keywords are saved. For browsers, enable website tracking too.")
+            Text("Title rules require Accessibility. Titles are discarded after matching rules and optional Linear IDs. For browsers, enable website tracking too.")
                 .foregroundStyle(.secondary).font(.callout)
         } header: { Text("Optional sources") }
         Section("Local storage") {
@@ -233,6 +237,51 @@ struct PreferencesView: View {
                 NSWorkspace.shared.activateFileViewerSelecting([TrackerModel.databaseURL])
             }
             Button("Clear history…", role: .destructive) { confirmDelete = true }
+        }
+    }
+
+    @ViewBuilder private var connections: some View {
+        Section("Google Calendar") {
+            let source = model.meetingCalendar
+            Text("Add your Google account to Calendar on this Mac, then select a calendar. Tracker reads meeting times without saving titles or editing events.")
+                .font(.callout).foregroundStyle(.secondary)
+            if source.authorized {
+                Picker("Calendar", selection: pref(\.meetingCalendarID)) {
+                    Text("Off").tag(String?.none)
+                    if let id = model.preferences.meetingCalendarID, !source.options.contains(where: { $0.id == id }) {
+                        Text("Unavailable").tag(Optional(id))
+                    }
+                    ForEach(source.options, id: \.id) { option in
+                        Text(option.name).tag(Optional(option.id))
+                    }
+                }
+                if model.preferences.meetingCalendarID != nil && source.message == nil {
+                    Text("Scheduled today · \(model.todayMeetings.events.count) meetings").foregroundStyle(.secondary)
+                }
+            } else {
+                Button("Connect calendars…") { Task { await source.requestAccess() } }.disabled(source.requesting)
+                if model.preferences.meetingCalendarID != nil {
+                    Button("Disconnect") { model.update { $0.meetingCalendarID = nil } }
+                }
+            }
+            if let message = source.message { Text(message).font(.callout).foregroundStyle(.secondary) }
+        }.onAppear { if !model.sample { model.meetingCalendar.loadOptions() } }
+        Section("Linear") {
+            Toggle("Track issue IDs", isOn: Binding(get: { model.preferences.linearEnabled == true },
+                set: { value in model.update { $0.linearEnabled = value } }))
+            Text("Recognize issue IDs on linear.app in tracked browsers. View time by issue in Insights. Full URLs and issue titles are never saved.")
+                .font(.callout).foregroundStyle(.secondary)
+            if model.preferences.linearEnabled == true {
+                HStack {
+                    TextField("Optional team key, e.g. ENG", text: $team)
+                    Button("Apply") { model.update { $0.linearTeam = team.uppercased() } }
+                        .disabled(team.uppercased() == (model.preferences.linearTeam ?? "") ||
+                                  (!team.isEmpty && team.range(of: "^[A-Za-z][A-Za-z0-9]{0,15}$", options: .regularExpression) == nil))
+                }.onAppear { team = model.preferences.linearTeam ?? "" }
+                Text("A team key also matches IDs in GitHub branch paths and, with window title matching on, in Linear and developer tools.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("Website and title permissions") { page = 2 }.buttonStyle(.link)
+            }
         }
     }
 
@@ -283,6 +332,33 @@ struct PreferencesView: View {
                 } else {
                     Text("Times are local. A manual pause lasts until the next shift. An earlier end time means the shift ends the next day.")
                         .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+        Section("Focus shield") {
+            Toggle("Cover distracting sites during focus", isOn: Binding(get: { model.preferences.shieldEnabled == true },
+                set: { value in model.update { $0.shieldEnabled = value } }))
+            if model.preferences.shieldEnabled == true {
+                Text("During a focus timer, cover social media, entertainment and the domains below in tracked browsers. Switch tabs or allow a site for five minutes. Audio and network access continue.")
+                    .font(.callout).foregroundStyle(.secondary)
+                if !Browser.allCases.contains(where: model.preferences.domainsEnabled) {
+                    Button("Enable website tracking in Privacy") { page = 2 }.buttonStyle(.link)
+                }
+                let hosts = model.preferences.shieldDomains ?? []
+                HStack {
+                    TextField("Additional domain, e.g. example.com", text: $domain)
+                    Button("Add") {
+                        guard let host = FocusPolicy.hostname(domain) else { return }
+                        model.update { $0.shieldDomains = hosts.union([host]) }
+                        domain = ""
+                    }.disabled(FocusPolicy.hostname(domain).map { hosts.contains($0) } ?? true)
+                }
+                ForEach(hosts.sorted(), id: \.self) { host in
+                    HStack {
+                        Text(host)
+                        Spacer()
+                        Button("Remove") { model.update { $0.shieldDomains?.remove(host) } }
+                    }
                 }
             }
         }

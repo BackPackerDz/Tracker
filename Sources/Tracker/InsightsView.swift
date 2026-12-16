@@ -4,6 +4,7 @@ import TrackerCore
 extension ActivityCategory {
     var label: String {
         switch self {
+        case .planning: return "Planning"
         case .development: return "Development"
         case .design: return "Design"
         case .research: return "Research"
@@ -87,6 +88,7 @@ struct InsightsView: View {
                 }.monospacedDigit()
                 Divider()
                 ActivityChart(model: model)
+                connections
                 HStack {
                     Text(model.period == .day ? "Compared with the full previous day" : "Compared with the full previous week")
                         .font(.callout).foregroundStyle(Ink.secondary)
@@ -105,6 +107,46 @@ struct InsightsView: View {
         }
         .sheet(isPresented: $showSummary) {
             SummarySheet(summary: LocalSummary(report: report, period: model.period))
+        }
+    }
+
+    @ViewBuilder private var connections: some View {
+        if model.preferences.meetingCalendarID != nil {
+            let meetings = MeetingSummary(slots: model.meetingCalendar.slots, during: model.range, blocks: model.blocks)
+            Divider()
+            HStack {
+                Label("Scheduled meetings", systemImage: "calendar").font(.headline)
+                Spacer()
+                if let message = model.meetingCalendar.message {
+                    Text(message).foregroundStyle(Ink.secondary)
+                } else {
+                    Text("\(meetings.events.count) scheduled · \(Fmt.duration(meetings.scheduled)) planned · \(Fmt.duration(meetings.tracked)) tracked during meetings")
+                        .monospacedDigit().help("Tracked activity during calendar events does not confirm attendance.")
+                }
+            }
+        }
+        let issues = LinearIssue.totals(model.blocks)
+        if model.preferences.linearEnabled == true || !issues.isEmpty {
+            Divider()
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Linear issues", systemImage: "tag").font(.headline)
+                if issues.isEmpty {
+                    Text("Open an issue in a tracked browser to see time by ID.").foregroundStyle(Ink.secondary)
+                }
+                ForEach(issues, id: \.id) { row in
+                    HStack {
+                        Text(row.id).fontWeight(.medium)
+                        Spacer()
+                        Text(Fmt.duration(row.seconds)).monospacedDigit()
+                        if model.focusIssueID == row.id {
+                            Text("In focus").foregroundStyle(Ink.accent)
+                        } else if model.preferences.linearEnabled == true && model.session == nil && model.enabled {
+                            Button("Focus on issue") { model.startSession(.focus, issueID: row.id) }
+                                .help("Tag development time with this ID during focus. Detected issue IDs take priority.")
+                        }
+                    }
+                }
+            }
         }
     }
 

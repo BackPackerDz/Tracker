@@ -14,6 +14,11 @@ final class TrackerAppTests: XCTestCase {
         XCTAssertNil(settings.trackAtLaunch)
         XCTAssertNil(settings.classifyDomains)
         XCTAssertNil(settings.menuMetric)
+        XCTAssertNil(settings.linearEnabled)
+        XCTAssertNil(settings.meetingCalendarID)
+        XCTAssertNil(settings.shieldEnabled)
+        XCTAssertEqual(settings.activeGoal, 480)
+        XCTAssertEqual(settings.focusGoal, 240)
         settings.setDomains(true, for: .safari)
         settings.setDomains(false, for: .chrome)
         let db = try History(path: ":memory:")
@@ -90,6 +95,36 @@ final class TrackerAppTests: XCTestCase {
         model.clear()
         XCTAssertEqual(model.todayReport.active, 0)
         XCTAssertNil(model.todayReport.score)
+    }
+
+    func testDailyGoalsClampProgress() {
+        XCTAssertEqual(DailyGoal(seconds: 7200, target: 240).fraction, 0.5)
+        XCTAssertEqual(DailyGoal(seconds: 36000, target: 480).fraction, 1)
+        XCTAssertEqual(DailyGoal(seconds: 0, target: 0).fraction, 0)
+    }
+
+    @MainActor
+    func testFocusPinsOnlyUnassignedDevelopmentTimeAndEndsOnCancel() async throws {
+        var current = Activity(app: "Xcode", project: "App")
+        let model = TrackerModel(store: try History(path: ":memory:"), activitySource: { _ in current })
+        model.toggleTracking()
+        model.startSession(.focus, issueID: "EX-7")
+        XCTAssertNil(model.current?.issueID)
+        model.update { $0.linearEnabled = true }
+        model.startSession(.focus, issueID: "EX-7")
+        XCTAssertEqual(model.current?.issueID, "EX-7")
+        XCTAssertEqual(model.current?.project, "App")
+        current.issueID = "EX-1"
+        model.update { $0.focusMinutes = 45 }
+        XCTAssertEqual(model.current?.issueID, "EX-1")
+        current = Activity(app: "Slack")
+        model.update { $0.focusMinutes = 30 }
+        XCTAssertNil(model.current?.issueID)
+        current = Activity(app: "Code")
+        model.cancelSession()
+        XCTAssertNil(model.focusIssueID)
+        XCTAssertNil(model.current?.issueID)
+        model.toggleTracking()
     }
 
     func testMenuMetricRespectsTimerAndScoreThreshold() {
