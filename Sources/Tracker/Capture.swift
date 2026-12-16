@@ -14,6 +14,7 @@ struct Preferences: Codable {
     var additionalBrowsers: Set<Browser>?
     var categories: [String: ActivityCategory]?
     var classifyDomains: Bool?
+    var menuMetric: MenuMetric?
     var schedule: WorkSchedule?
     var trackAtLaunch: Bool?
     var reminders: Bool?

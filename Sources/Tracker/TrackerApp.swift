@@ -34,7 +34,10 @@ enum EntryPoint {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    var menuBar: TrackerMenuBar?
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
@@ -49,6 +52,7 @@ struct TrackerApp: App {
             Dashboard(model: example ?? model, toggleExample: toggleExample)
                 .id(example != nil)
                 .environment(\.locale, Locale(identifier: "fr_FR"))
+                .modifier(InstallMenuBar(delegate: delegate, model: model))
                 .onAppear { NSApp.activate(ignoringOtherApps: true) }
         }
         .windowStyle(.hiddenTitleBar)
@@ -60,17 +64,14 @@ struct TrackerApp: App {
                 }.keyboardShortcut(",").disabled(example != nil)
             }
             CommandMenu("Suivi") {
+                Button("Aperçu du jour") { delegate.menuBar?.toggle() }
+                    .keyboardShortcut("j", modifiers: [.command, .shift])
+                Divider()
                 Button(model.enabled ? "Mettre en pause" : "Démarrer le suivi") { model.toggleTracking() }
                     .keyboardShortcut("t", modifiers: [.command,.shift]).disabled(example != nil)
                 Button(example == nil ? "Explorer la démo" : "Quitter la démo", action: toggleExample)
                     .disabled(model.enabled || model.session != nil)
             }
-        }
-        MenuBarExtra {
-            StatusMenu(model: model, demo: example != nil)
-        } label: {
-            Image(systemName: model.running && !model.idle ? "waveform" : "pause.circle")
-            if model.session != nil { Text(model.countdown).monospacedDigit() }
         }
     }
 
@@ -85,34 +86,5 @@ struct TrackerApp: App {
             model.setDemoVisible(true)
             example = TrackerModel(sample: true)
         }
-    }
-}
-
-struct StatusMenu: View {
-    let model: TrackerModel
-    let demo: Bool
-    @Environment(\.openWindow) private var openWindow
-    var body: some View {
-        Text("Tracker · " + model.status)
-        Button("Ouvrir Tracker") {
-            openWindow(id: "dashboard")
-            NSApp.activate(ignoringOtherApps: true)
-        }
-        Divider()
-        if !demo {
-            if let suggestion = model.suggestion {
-                Text(suggestion.message)
-                Button("Ignorer le rappel") { model.suggestion = nil }
-            }
-            Button(model.enabled ? "Mettre en pause" : "Démarrer le suivi") { model.toggleTracking() }
-            if model.session != nil {
-                Button("Arrêter le minuteur") { model.cancelSession() }
-            } else {
-                Button("Focus · " + String(model.preferences.focusMinutes) + " min") { model.startSession(.focus) }
-                Button("Pause · " + String(model.preferences.breakMinutes) + " min") { model.startSession(.rest) }
-            }
-            Divider()
-        }
-        Button("Quitter Tracker") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }

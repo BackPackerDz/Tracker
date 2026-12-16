@@ -11,9 +11,13 @@ enum PreviewChecks {
         _ = NSApplication.shared
         let tracker = TrackerModel(store: try! History(path: ":memory:"))
         precondition(tracker.blocks.isEmpty && !tracker.enabled)
+        tracker.step(-1)
         tracker.toggleTracking()
         RunLoop.main.run(until: Date() + 4.5)
+        precondition(tracker.blocks.isEmpty && tracker.todayReport.active > 0,
+                     "The menu must keep updating while viewing yesterday.")
         tracker.toggleTracking()
+        tracker.navigate(to: Date())
         let captured = Summary(tracker.blocks).active
         guard captured > 0 else {
             print("No foreground activity available. Run in an active desktop session.")
@@ -21,7 +25,7 @@ enum PreviewChecks {
         }
         precondition(tracker.blocks.allSatisfy { $0.activity.domain.isEmpty })
         RunLoop.main.run(until: Date() + 3.2)
-        precondition(!tracker.enabled && Summary(tracker.blocks).active == captured)
+        precondition(!tracker.enabled && Summary(tracker.blocks).active == captured && tracker.todayReport.active == captured)
         tracker.toggleTracking()
         tracker.startSession(.rest)
         let beforeBreak = Summary(tracker.blocks).active
@@ -111,6 +115,17 @@ enum PreviewChecks {
         model.selectedID = selected.id
         let before = Summary(model.blocks)
         precondition(before.active > 0 && before.unassigned == 42 * 60)
+        let store = try! History(path: ":memory:")
+        let offset = Calendar.current.startOfDay(for: Date()).timeIntervalSince(model.range.start)
+        for block in model.blocks {
+            try! store.append(Block(start: block.start + offset, end: block.end + offset, activity: block.activity))
+        }
+        let menuModel = TrackerModel(store: store)
+        let panel = TodayPanel(model: menuModel) {}
+        let size = NSHostingView(rootView: panel).fittingSize
+        precondition(size.width == 348 && size.height < 600)
+        snapshot(panel, "menu", width: size.width, height: size.height)
+        snapshot(panel, "menu-dark", dark: true, width: size.width, height: size.height)
         snapshot(Dashboard(model: model) {}, "day")
         model.showInsights = true
         snapshot(Dashboard(model: model) {}, "insights")

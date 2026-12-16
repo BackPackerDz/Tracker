@@ -13,6 +13,7 @@ final class TrackerAppTests: XCTestCase {
         XCTAssertNil(settings.reminders)
         XCTAssertNil(settings.trackAtLaunch)
         XCTAssertNil(settings.classifyDomains)
+        XCTAssertNil(settings.menuMetric)
         settings.setDomains(true, for: .safari)
         settings.setDomains(false, for: .chrome)
         let db = try History(path: ":memory:")
@@ -62,6 +63,45 @@ final class TrackerAppTests: XCTestCase {
         XCTAssertEqual(Productivity(restored.blocks, overrides: restored.categories).deepWork, 0)
         restored.clear()
         XCTAssertTrue(restored.previousBlocks.isEmpty)
+    }
+
+    @MainActor
+    func testTodayPanelIgnoresDashboardRangeAndReflectsReclassificationAndDeletion() async throws {
+        let db = try History(path: ":memory:")
+        let day = Calendar.current.startOfDay(for: Date())
+        let editor = Activity(app: "Xcode", bundle: "test.editor")
+        try db.append(Block(start: day - 600, end: day + 3600, activity: editor))
+        try db.append(Block(start: day + 3600, end: day + 3900, activity: Activity(app: "Mail")))
+        let model = TrackerModel(store: db)
+        model.step(-1)
+        model.filter = "Unrelated"
+        XCTAssertTrue(model.visible.isEmpty)
+        XCTAssertEqual(model.todayReport.active, 3900)
+        XCTAssertEqual(model.todayReport.focused, 3600)
+        model.navigate(to: day)
+        model.changePeriod(.week)
+        XCTAssertEqual(model.todayReport.active, 3900)
+        model.categorize(editor, as: .entertainment)
+        XCTAssertEqual(model.todayReport.focused, 0)
+        XCTAssertEqual(model.todayReport.distracted, 3600)
+        model.update { $0.menuMetric = .score }
+        XCTAssertEqual(try db.load(Preferences.self)?.menuMetric, .score)
+        model.step(-1)
+        model.clear()
+        XCTAssertEqual(model.todayReport.active, 0)
+        XCTAssertNil(model.todayReport.score)
+    }
+
+    func testMenuMetricRespectsTimerAndScoreThreshold() {
+        let day = Calendar.current.startOfDay(for: Date())
+        let block = Block(start: day, end: day + 3721, activity: Activity(app: "Mail"))
+        let report = Productivity([block])
+        XCTAssertEqual(MenuMetric.active.title(for: report), "1h02")
+        XCTAssertEqual(MenuMetric.focus.title(for: report), "0s")
+        XCTAssertEqual(MenuMetric.score.title(for: report), "0/100")
+        XCTAssertEqual(MenuMetric.score.title(for: Productivity([])), "—")
+        XCTAssertEqual(MenuMetric.active.title(for: report, countdown: "01:02"), "01:02")
+        XCTAssertEqual(MenuMetric.icon.title(for: report, countdown: "01:02"), "")
     }
 
     func testSixSecondActivityIsReadableOnTheTimelineAndInTheJournal() throws {

@@ -23,7 +23,10 @@ final class TrackerModel: NSObject {
     private var followingToday = true
     private var scheduleState = ScheduleState()
     private var reminders = ReminderEngine()
-    private var showingDemo = false
+    private(set) var showingDemo = false
+    @ObservationIgnored private var todayRange = Period.day.interval(for: Date())
+    private(set) var todayBlocks: [Block] = []
+    var todayReport: Productivity { Productivity(todayBlocks, overrides: categories) }
     var suggestion: ReminderEngine.Suggestion?
     var showInsights = false
     private(set) var previousBlocks: [Block] = []
@@ -339,6 +342,18 @@ final class TrackerModel: NSObject {
                 previousRange = previous
             }
             let result = try history?.blocks(in: range) ?? []
+            if !sample {
+                let today = Period.day.interval(for: Date())
+                if range == today {
+                    todayRange = today
+                    todayBlocks = result
+                } else if range.start <= today.start, range.end >= today.end {
+                    todayRange = today
+                    todayBlocks = result.compactMap { $0.clipped(to: today) }
+                } else {
+                    try reloadToday()
+                }
+            }
             hasHistory = result.isEmpty ? try history?.hasActivity() == true : true
             if result != blocks {
                 blocks = result
@@ -346,6 +361,17 @@ final class TrackerModel: NSObject {
                 for b in result where known.insert(b.activity.source).inserted { sourceOrder.append(b.activity.source) }
             }
         } catch { fail(error) }
+    }
+
+    // The menu is independent of the date, period and filters in the main window.
+    private func reloadToday() throws {
+        todayRange = Period.day.interval(for: Date())
+        todayBlocks = try history?.blocks(in: todayRange) ?? []
+    }
+
+    @objc private func calendarChanged() {
+        if followingToday { navigate(to: Date()) }
+        else { refresh() }
     }
 
     private func updateTimer() {
@@ -379,8 +405,8 @@ final class TrackerModel: NSObject {
 
     private func tick() {
         guard !sample, !showingDemo, ready else { return }
-        if followingToday && !Calendar.current.isDateInToday(day) { navigate(to: Date()) }
         let now = Date()
+        if now < todayRange.start || now >= todayRange.end { calendarChanged() }
         let lastEnd = scheduleState.shift?.end
         if let auto = scheduleState.transition(to: preferences.schedule, at: now), enabled != auto {
             if enabled { finishInterval(until: lastEnd) }
@@ -435,6 +461,7 @@ final class TrackerModel: NSObject {
                 previousBlocks = try history?.blocks(in: previousRange) ?? []
             }
             if interval.end >= range.start, interval.start < range.end { refresh() }
+            else if interval.end > todayRange.start, interval.start < todayRange.end { try reloadToday() }
         } catch { fail(error) }
     }
 
@@ -462,6 +489,9 @@ final class TrackerModel: NSObject {
         distributed.addObserver(self, selector: #selector(suspend(_:)), name: .init("com.apple.screenIsLocked"), object: nil)
         distributed.addObserver(self, selector: #selector(resume(_:)), name: .init("com.apple.screenIsUnlocked"), object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(quit), name: NSApplication.willTerminateNotification, object: nil)
+        for name in [Notification.Name.NSCalendarDayChanged, .NSSystemTimeZoneDidChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(calendarChanged), name: name, object: nil)
+        }
     }
 
     @objc private func switched() { if running { tick() } }

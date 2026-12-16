@@ -84,7 +84,15 @@ struct PreferencesView: View {
             Picker("Suspendre après une inactivité de", selection: pref(\.idleMinutes)) {
                 ForEach([1, 2, 3, 5, 10, 15, 30], id: \.self) { Text("\($0) min").tag($0) }
             }
-            Text("Fermer la fenêtre laisse Tracker dans la barre des menus. Quitter l’app arrête le suivi.")
+            Picker("Barre des menus", selection: Binding(
+                get: { model.preferences.menuMetric ?? .active },
+                set: { value in model.update { $0.menuMetric = value } }
+            )) {
+                ForEach(MenuMetric.allCases, id: \.self) { metric in
+                    Text(metric.label).tag(metric)
+                }
+            }
+            Text("Cliquez sur l’icône de Tracker pour voir la journée. Le minuteur remplace la valeur pendant une session. Fermer la fenêtre laisse le suivi actif. Quitter l’app l’arrête.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Minuteur") {

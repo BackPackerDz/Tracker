@@ -23,6 +23,12 @@ Tracker requires macOS 14 or later. The preview build is signed locally and has 
 
 Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launches start paused by default. When upgrading, quit the previous copy before opening the new one. Your existing history, projects and tracking rules stay on this Mac.
 
+## Check today from the menu bar (v0.4.0 source build)
+
+Click the waveform or press **⇧⌘J** while Tracker is active. The panel shows today's active time, focus, deep work, distractions, focus score and leading categories. Its totals follow the local calendar day, even while the dashboard shows another date or a filtered list. Pause or resume tracking, start a focus or break timer, or choose **Analyse** for today's full report.
+
+Choose **Réglages → Suivi → Barre des menus** to show active time, focused time, focus score or just the icon. A running timer replaces the number until the session ends. The icon-only setting keeps the menu bar compact throughout.
+
 ## Understand your focus score
 
 Open **Analyse** for a day or week. Hover over a chart bar to see durations. Each comparison uses the entire preceding day or week, even when the selected period is still in progress.
