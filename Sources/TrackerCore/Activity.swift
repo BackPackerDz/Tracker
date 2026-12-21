@@ -101,6 +101,8 @@ public struct Recorder {
 
     public mutating func observe(_ next: Activity?, at now: Date, idleFor: TimeInterval = 0,
                                  threshold: TimeInterval = 300) -> Block? {
+        // A delayed sample must never move the next interval's start backwards.
+        if let previous, now < previous { return nil }
         let idle = idleFor >= threshold
         defer {
             current = idle ? nil : next

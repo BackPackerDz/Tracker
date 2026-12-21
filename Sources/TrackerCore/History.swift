@@ -34,7 +34,16 @@ public final class History {
         }
         if !hasIssueColumn { try execute("ALTER TABLE blocks ADD COLUMN issue TEXT NOT NULL DEFAULT ''") }
         try execute("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-        try execute("CREATE TABLE IF NOT EXISTS inferred_domains(domain TEXT PRIMARY KEY, category TEXT NOT NULL)")
+        try execute("""
+            CREATE TABLE IF NOT EXISTS inferred_domains(
+              domain TEXT PRIMARY KEY, category TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 0
+            )
+            """)
+        var hasRevision = false
+        try execute("PRAGMA table_info(inferred_domains)") { row in
+            if String(cString: sqlite3_column_text(row, 1)) == "revision" { hasRevision = true }
+        }
+        if !hasRevision { try execute("ALTER TABLE inferred_domains ADD COLUMN revision INTEGER NOT NULL DEFAULT 0") }
     }
 
     deinit { sqlite3_close(db) }
@@ -67,7 +76,17 @@ public final class History {
         }
     }
 
-    public func append(_ block: Block, calendar: Calendar = .current) throws {
+    public func append(_ incoming: Block, calendar: Calendar = .current) throws {
+        var block = incoming
+        // Appends are chronological. After reopening or a project correction
+        // the cached tail is absent, but the last committed boundary still applies.
+        if let tail {
+            block.start = max(block.start, tail.end)
+        } else {
+            try execute("SELECT end FROM blocks ORDER BY end DESC LIMIT 1") { row in
+                block.start = max(block.start, Date(timeIntervalSince1970: sqlite3_column_double(row, 0)))
+            }
+        }
         guard block.seconds > 0 else { return }
         if let midnight = calendar.dateInterval(of: .day, for: block.start)?.end, midnight < block.end {
             var first = block, second = block
@@ -97,7 +116,10 @@ public final class History {
             func date(_ index: Int32) -> Date { Date(timeIntervalSince1970: sqlite3_column_double(s, index)) }
             let activity = Activity(app: text(3), bundle: text(4), domain: text(5), project: text(6),
                                     issueID: text(7).isEmpty ? nil : text(7))
-            if let b = Block(id: sqlite3_column_int64(s, 0), start: date(1), end: date(2), activity: activity).clipped(to: range) {
+            // Count legacy overlaps once without rewriting the original log.
+            let start = max(date(1), blocks.last?.end ?? range.start)
+            if let b = Block(id: sqlite3_column_int64(s, 0), start: start, end: date(2), activity: activity).clipped(to: range),
+               b.seconds > 0 {
                 blocks.append(b)
             }
         }
@@ -144,18 +166,24 @@ public final class History {
         tail = nil
     }
 
-    public func remember(_ category: ActivityCategory, forDomain domain: String) throws {
-        try execute("INSERT OR REPLACE INTO inferred_domains(domain,category) VALUES(?,?)",
-                    [.text(domain), .text(category.rawValue)])
+    public func remember(_ category: ActivityCategory, forDomain domain: String, revision: Int) throws {
+        try execute("INSERT OR REPLACE INTO inferred_domains(domain,category,revision) VALUES(?,?,?)",
+                    [.text(domain), .text(category.rawValue), .id(Int64(revision))])
+    }
+
+    public func cachedPredictions() throws -> [String: (category: ActivityCategory, revision: Int)] {
+        var labels: [String: (category: ActivityCategory, revision: Int)] = [:]
+        try execute("SELECT domain,category,revision FROM inferred_domains") { row in
+            let domain = String(cString: sqlite3_column_text(row, 0))
+            if let category = ActivityCategory(rawValue: String(cString: sqlite3_column_text(row, 1))) {
+                labels[domain] = (category, Int(sqlite3_column_int64(row, 2)))
+            }
+        }
+        return labels
     }
 
     public func inferredDomains() throws -> [String: ActivityCategory] {
-        var labels: [String: ActivityCategory] = [:]
-        try execute("SELECT domain,category FROM inferred_domains") { row in
-            let domain = String(cString: sqlite3_column_text(row, 0))
-            labels[domain] = ActivityCategory(rawValue: String(cString: sqlite3_column_text(row, 1)))
-        }
-        return labels
+        try cachedPredictions().mapValues(\.category)
     }
 
     public func save<T: Encodable>(_ settings: T, forgetInferences: Bool = false) throws {

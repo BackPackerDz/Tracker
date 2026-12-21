@@ -1,8 +1,28 @@
+import AppKit
 import XCTest
 import TrackerCore
 @testable import Tracker
 
 final class TrackerAppTests: XCTestCase {
+    @MainActor
+    func testAppSwitchDuringBrowserCaptureKeepsNewestActivity() throws {
+        var switchDuringRead: (() -> Void)?
+        let editor = Activity(app: "Editor")
+        let model = TrackerModel(store: try History(path: ":memory:")) { _ in
+            guard let activate = switchDuringRead else { return editor }
+            switchDuringRead = nil
+            activate()
+            return Activity(app: "Chrome", domain: "github.com")
+        }
+        switchDuringRead = {
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        }
+        model.toggleTracking()
+        XCTAssertEqual(model.current, editor)
+        model.toggleTracking()
+        XCTAssertTrue(model.blocks.allSatisfy { $0.activity == editor })
+    }
+
     @MainActor
     func testFirstLaunchStaysQuietUntilTrackingOrWidgetIsRequested() async throws {
         let db = try History(path: ":memory:")

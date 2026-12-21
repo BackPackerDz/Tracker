@@ -30,13 +30,25 @@ public enum ActivityCategory: String, CaseIterable, Codable, Sendable {
         "netflix": .entertainment, "youtube": .entertainment, "tv": .entertainment
     ]
     private static let domains: [String: Self] = [
-        "linear.app": .planning,
+        "linear.app": .planning, "calendar.google.com": .planning, "trello.com": .planning,
+        "asana.com": .planning, "jira.com": .planning, "atlassian.net": .planning,
+        "linkedin.com": .career, "indeed.com": .career, "jobs.lever.co": .career,
+        "boards.greenhouse.io": .career, "job-boards.greenhouse.io": .career, "jobs.ashbyhq.com": .career,
         "github.com": .development, "gitlab.com": .development, "localhost": .development,
         "bitbucket.org": .development, "stackoverflow.com": .development,
+        "platform.openai.com": .development, "developers.openai.com": .development,
+        "platform.claude.com": .development, "code.claude.com": .development,
+        "console.anthropic.com": .development, "docs.anthropic.com": .development,
+        "aistudio.google.com": .development, "developers.google.com": .development,
+        "console.cloud.google.com": .development, "firebase.google.com": .development,
+        "appstoreconnect.apple.com": .development, "dash.cloudflare.com": .development,
+        "vercel.com": .development, "railway.com": .development, "sentry.io": .development,
         "docs.google.com": .writing, "notion.so": .writing, "figma.com": .design, "canva.com": .design,
         "wikipedia.org": .research, "chatgpt.com": .research, "claude.ai": .research,
+        "gemini.google.com": .research, "perplexity.ai": .research, "scholar.google.com": .research,
         "developer.apple.com": .research, "developer.android.com": .research, "developer.mozilla.org": .research,
         "mail.google.com": .communication, "slack.com": .communication, "web.whatsapp.com": .communication,
+        "outlook.office.com": .communication, "outlook.live.com": .communication,
         "discord.com": .communication, "meet.google.com": .meetings, "zoom.us": .meetings,
         "instagram.com": .social, "facebook.com": .social, "reddit.com": .social, "x.com": .social,
         "twitter.com": .social, "tiktok.com": .social, "youtube.com": .entertainment,
@@ -51,13 +63,28 @@ public enum ActivityCategory: String, CaseIterable, Codable, Sendable {
     public static func detect(_ activity: Activity, overrides: [String: Self] = [:]) -> Self {
         if let override = overrides[key(for: activity)] { return override }
         if activity.domain.isEmpty { return apps[activity.app.lowercased()] ?? .other }
-        var host = activity.domain.lowercased()[...]
+        return knownDomain(activity.domain) ?? .other
+    }
+
+    /// An explicit neutral match is distinct from an unknown host eligible for AI.
+    public static func knownDomain(_ domain: String) -> Self? {
+        let name = domain.lowercased()
+        switch name {
+        case "google.com", "www.google.com", "claude.com", "www.claude.com": return .research
+        // Google Play hosts both the store and the developer console. A
+        // hostname alone cannot distinguish a game from release management.
+        case "play.google.com", "apps.apple.com": return .other
+        default: break
+        }
+        var host = name[...]
+        if let label = host.split(separator: ".", maxSplits: 1).first,
+           ["accounts", "auth", "login", "signin", "sso"].contains(label) { return .other }
         while !host.isEmpty {
             if let found = domains[String(host)] { return found }
             guard let dot = host.firstIndex(of: ".") else { break }
             host = host[host.index(after: dot)...]
         }
-        return .other
+        return nil
     }
 }
 

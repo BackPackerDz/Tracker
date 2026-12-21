@@ -5,7 +5,7 @@
 
 Tracker shows where your time went. It follows the active app, groups activity into a timeline, and lets you assign blocks to projects. See when you had uninterrupted time, compare your week with the last one and get a summary on your Mac. No account or server is required.
 
-**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.6.0 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.6.0/Tracker-0.6.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.6.0) · [Build from source](#build-from-source)
+**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.7.0 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.7.0/Tracker-0.7.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.7.0) · [Build from source](#build-from-source)
 
 **Preview build.** The DMG contains a locally signed app without Apple notarization. Gatekeeper may block it. You can [build the app locally](#build-from-source) or wait for a notarized release.
 
@@ -30,6 +30,8 @@ The disk image requires an Apple silicon Mac running macOS 14 or later.
 5. **Take a break.** Start a focus or break timer from the toolbar or menu bar. Breaks pause tracking. Enable notifications if you want reminders while Tracker is in the background.
 
 Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launches start paused by default. When upgrading, quit the previous copy before opening the new one. Your existing history, projects and tracking rules stay on this Mac.
+
+Tracker 0.7 ignores late browser readings after an app switch. If two older entries overlap, reports count the shared time once and preserve the original records.
 
 ## Check today from the widget or menu bar
 
@@ -64,9 +66,11 @@ Tracker estimates focus from the apps and domains you use. You can change a sour
 
 On macOS 26 with Apple Intelligence available, turn on **Settings → Privacy → Classify unknown websites**. Website tracking is a separate opt-in for each browser. Tracker processes recorded domains in the displayed period and its comparison period, then checks new domains as they are recorded.
 
-Manual choices take priority, followed by built-in rules. For remaining sites, Tracker gives the on-device model only the hostname. It never loads the website or sends the page title, path, query, project or activity log to the model. **AI** marks a prediction in the journal. The model can be wrong or return **Other** for an unfamiliar site. The new **Career** category is neutral.
+Manual choices take priority, followed by built-in rules. For example, Tracker classifies Google Calendar as **Planning**, Google AI Studio as **Development**, and Google sign-in as **Other**. It treats professional networks such as LinkedIn as **Career**, a neutral category. Google Play stays neutral because the store and the developer console share one hostname.
 
-Predictions are cached locally per hostname. Turning off classification or clearing activity removes the cache and preserves your manual corrections. With no model available, built-in rules and corrections still work.
+For remaining sites, Tracker gives the on-device model only the hostname. It never loads the website or sends the page title, path, query, project or activity log to the model. **AI** marks a prediction in the journal. The model can be wrong and should return **Other** when it cannot identify the service.
+
+Tracker stores predictions locally per hostname. When classification is on, version 0.7 revisits older predictions as you view or use those sites. It keeps the previous label until a new result is available. Turning off classification or clearing activity removes the cache and preserves your manual corrections. With no model available, built-in rules and corrections still work.
 
 ## Set a routine
 
@@ -104,8 +108,8 @@ Times are estimates. Tracker checks for app switches and samples the foreground 
 Use Xcode with Swift 5.10 or later. Build with Xcode 26 or later for on-device AI support. The Swift package has no external dependencies. Quit Tracker before installing. These commands install the tagged version into your own Applications folder without administrator access.
 
 ```sh
-git clone --depth 1 --branch v0.6.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.6.0 &&
-cd Tracker-0.6.0 && ./scripts/install.sh
+git clone --depth 1 --branch v0.7.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.7.0 &&
+cd Tracker-0.7.0 && ./scripts/install.sh
 ```
 
 Open `~/Applications/Tracker.app`. To build without installing, run `./scripts/build.sh` and open `build/Tracker.app`. Both paths build for the current Mac and sign locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications, login items and optional browser access. See the [release guide](Support/RELEASING.md) for disk images and notarization.

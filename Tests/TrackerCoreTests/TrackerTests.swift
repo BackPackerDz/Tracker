@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 @testable import TrackerCore
 
@@ -5,6 +6,49 @@ final class TrackerTests: XCTestCase {
     let t = Date(timeIntervalSince1970: 1_800_000_000)
     let editor = Activity(app: "Editor", bundle: "com.example.editor")
     let browser = Activity(app: "Chrome", domain: "docs.example.org")
+
+    func testLateBrowserReadingCannotRewindOrReplaceNewerSample() throws {
+        var recorder = Recorder()
+        XCTAssertNil(recorder.observe(editor, at: t))
+        let first = try XCTUnwrap(recorder.observe(browser, at: t + 3.125))
+        XCTAssertNil(recorder.observe(editor, at: t + 3))
+        let second = try XCTUnwrap(recorder.observe(nil, at: t + 6))
+        XCTAssertEqual(second.start, first.end)
+        XCTAssertEqual(second.activity, browser)
+        XCTAssertEqual(first.seconds + second.seconds, 6)
+    }
+
+    func testLegacyOverlapCountsOnceAndNewWritesRespectStoredEnd() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite")
+        defer { try? FileManager.default.removeItem(at: file) }
+        _ = try History(path: file.path)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        XCTAssertEqual(sqlite3_exec(db, """
+            INSERT INTO blocks(start,end,app,bundle,domain,project) VALUES
+            (100,105,'Editor','','',''), (103,104,'Nested','','',''),
+            (104.875,108,'Chrome','','','Docs');
+            """, nil, nil, nil), SQLITE_OK)
+        let store = try History(path: file.path)
+        func instant(_ seconds: Double) -> Date { Date(timeIntervalSince1970: seconds) }
+        let clipped = try store.blocks(in: DateInterval(start: instant(102), end: instant(107)))
+        XCTAssertEqual(clipped.map(\.seconds), [3, 2])
+        XCTAssertEqual(clipped.map(\.activity.project), ["", "Docs"])
+        try store.append(Block(start: instant(107.875), end: instant(110), activity: editor))
+        try store.append(Block(start: instant(108), end: instant(109), activity: browser))
+        try store.append(Block(start: instant(109.875), end: instant(112), activity: editor))
+        let all = try store.blocks(in: DateInterval(start: instant(100), end: instant(120)))
+        XCTAssertEqual(all.map(\.seconds), [5, 3, 4])
+        XCTAssertEqual(Productivity(all).active, 12)
+        // Legacy rows are still available for rollback. New rows are disjoint on disk.
+        var statement: OpaquePointer?
+        XCTAssertEqual(sqlite3_prepare_v2(db, "SELECT count(*),min(start),max(start) FROM blocks", -1, &statement, nil), SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        XCTAssertEqual(sqlite3_step(statement), SQLITE_ROW)
+        XCTAssertEqual(sqlite3_column_int(statement, 0), 4)
+        XCTAssertEqual(sqlite3_column_double(statement, 2), 108)
+    }
 
     func testIdleIsClippedAndSleepAndPauseAreNotBilled() throws {
         var session = Recorder()

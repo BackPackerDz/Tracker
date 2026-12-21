@@ -32,6 +32,25 @@ final class ProductivityTests: XCTestCase {
         XCTAssertEqual(ActivityCategory.detect(Activity(app: "m.youtube.com"), overrides: overrides), .other)
     }
 
+    func testServiceSpecificRulesKeepLoginNeutralAndAvoidSiblingMatches() {
+        XCTAssertEqual(ActivityCategory.knownDomain("accounts.google.com"), .other)
+        XCTAssertEqual(ActivityCategory.knownDomain("play.google.com"), .other)
+        XCTAssertEqual(ActivityCategory.knownDomain("appstoreconnect.apple.com"), .development)
+        XCTAssertEqual(ActivityCategory.knownDomain("login.github.com"), .other)
+        XCTAssertEqual(ActivityCategory.knownDomain("www.LinkedIn.com"), .career)
+        XCTAssertEqual(ActivityCategory.knownDomain("calendar.google.com"), .planning)
+        XCTAssertEqual(ActivityCategory.knownDomain("gemini.google.com"), .research)
+        XCTAssertEqual(ActivityCategory.knownDomain("aistudio.google.com"), .development)
+        XCTAssertEqual(ActivityCategory.knownDomain("platform.openai.com"), .development)
+        XCTAssertEqual(ActivityCategory.knownDomain("platform.claude.com"), .development)
+        XCTAssertEqual(ActivityCategory.knownDomain("claude.com"), .research)
+        XCTAssertNil(ActivityCategory.knownDomain("unrelated.google.com"))
+        XCTAssertNil(ActivityCategory.knownDomain("platform.claude.com.invalid"))
+        XCTAssertNil(ActivityCategory.knownDomain("notlinkedin.com"))
+        let login = Activity(app: "Chrome", domain: "accounts.google.com")
+        XCTAssertEqual(ActivityCategory.detect(login, overrides: ["web:accounts.google.com": .planning]), .planning)
+    }
+
     func testDeepWorkExcludesGapsAndCountsOneInterruptionPerRun() throws {
         let report = Productivity([block(0, 600, editor), block(630, 300, web),
                                     block(930, 120, chat), block(1050, 180, video),

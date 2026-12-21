@@ -17,10 +17,12 @@ final class TrackerModel: NSObject {
     private(set) var blockedHost: String?
     private(set) var focusIssueID: String?
     private var recorder = Recorder()
+    @ObservationIgnored private var captureRevision: UInt = 0
     private var history: History?
     private let classifier: DomainClassifier
     private(set) var classificationTask: Task<Void, Never>?
     @ObservationIgnored private var pendingDomains = Set<String>()
+    @ObservationIgnored private var staleDomains = Set<String>()
     private(set) var classificationFailures = Set<String>()
     private(set) var inferred: [String: ActivityCategory] = [:]
     private(set) var categories: [String: ActivityCategory] = [:]
@@ -104,12 +106,12 @@ final class TrackerModel: NSObject {
                 }
                 preferences = try history?.load(Preferences.self) ?? Preferences()
                 if preferences.classifyDomains == true {
-                    for (host, category) in try history?.inferredDomains() ?? [:] {
-                        let activity = Activity(app: "", domain: host)
-                        // New built-in rules take precedence over old predictions.
-                        if ActivityCategory.detect(activity) == .other {
-                            inferred[ActivityCategory.key(for: activity)] = category
-                        }
+                    for (host, prediction) in try history?.cachedPredictions() ?? [:] {
+                        guard ActivityCategory.knownDomain(host) == nil else { continue }
+                        let key = ActivityCategory.key(for: Activity(app: "", domain: host))
+                        inferred[key] = prediction.category
+                        // Keep existing labels until the new model successfully refreshes each host.
+                        if prediction.revision < DomainClassifier.revision { staleDomains.insert(host) }
                     }
                 }
                 combineCategories()
@@ -171,10 +173,12 @@ final class TrackerModel: NSObject {
     }
 
     private func considerDomain(_ activity: Activity) {
-        guard preferences.classifyDomains == true, !activity.domain.isEmpty,
-              categories[ActivityCategory.key(for: activity)] == nil,
-              ActivityCategory.detect(activity) == .other,
+        guard preferences.classifyDomains == true, !activity.domain.isEmpty else { return }
+        let key = ActivityCategory.key(for: activity)
+        guard preferences.categories?[key] == nil,
+              ActivityCategory.knownDomain(activity.domain) == nil,
               let host = DomainClassifier.candidate(activity.domain),
+              inferred[key] == nil || staleDomains.contains(host),
               !classificationFailures.contains(host), classifier.available() else { return }
         pendingDomains.insert(host)
         guard classificationTask == nil else { return }
@@ -189,11 +193,12 @@ final class TrackerModel: NSObject {
             guard !Task.isCancelled else { return }
             let key = ActivityCategory.key(for: Activity(app: "", domain: host))
             do {
-                if categories[key] == nil {
+                if preferences.categories?[key] == nil {
                     let result = try await classifier.classify(host)
                     guard !Task.isCancelled else { return }
                     if preferences.categories?[key] == nil {
-                        try history?.remember(result, forDomain: host)
+                        try history?.remember(result, forDomain: host, revision: DomainClassifier.revision)
+                        staleDomains.remove(host)
                         inferred[key] = result
                         categories[key] = result
                     }
@@ -211,6 +216,7 @@ final class TrackerModel: NSObject {
         classificationTask?.cancel()
         classificationTask = nil
         pendingDomains.removeAll()
+        staleDomains.removeAll()
         classificationFailures.removeAll()
         inferred.removeAll()
         combineCategories()
@@ -457,10 +463,15 @@ final class TrackerModel: NSObject {
             updateTimer()
         }
         guard running else { hideShield(); return }
+        // Browser Apple Events can dispatch a newer app-switch notification
+        // before the original read returns. Only its latest result is current.
+        captureRevision &+= 1
+        let revision = captureRevision
         let idleFor = activitySource == nil ? Capture.idle : 0
         let threshold = Double(preferences.idleMinutes * 60)
         idle = idleFor >= threshold
         var value = idle ? nil : (activitySource ?? capture.read)(preferences)
+        guard revision == captureRevision, running else { return }
         warning = idle ? nil : capture.warning
         if let activity = value, session == .focus, preferences.shieldEnabled == true,
            focusPolicy.shouldCover(activity, at: now, domains: preferences.shieldDomains ?? [], overrides: categories),
@@ -535,6 +546,7 @@ final class TrackerModel: NSObject {
     }
 
     private func finishInterval(until cutoff: Date? = nil) {
+        captureRevision &+= 1
         hideShield()
         if let b = recorder.observe(nil, at: Date(), idleFor: activitySource == nil ? Capture.idle : 0,
                                     threshold: Double(preferences.idleMinutes * 60)) {

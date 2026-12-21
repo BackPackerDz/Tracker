@@ -29,9 +29,12 @@ test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = lo
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
 test "$(lipo -archs "$app/Contents/MacOS/Tracker")" = "$arch"
 test -x "$app/Contents/MacOS/Tracker"
+# Read the entire diagnostic before matching. With pipefail, an early grep -q
+# can close the pipe while codesign is still writing and cause a false failure.
+signature="$(codesign -dv "$app" 2>&1)"
 if spctl --assess --type execute --verbose=4 "$app"; then
     echo "Gatekeeper accepted the app."
-elif [[ "${EXPECT_PREVIEW:-0}" = 1 ]] && codesign -dv "$app" 2>&1 | grep -q 'Signature=adhoc'; then
+elif [[ "${EXPECT_PREVIEW:-0}" = 1 ]] && grep -Fxq 'Signature=adhoc' <<< "$signature"; then
     echo "Preview: Gatekeeper rejected the locally signed app. This is not a notarized release."
 else
     echo "Gatekeeper rejected the app." >&2
