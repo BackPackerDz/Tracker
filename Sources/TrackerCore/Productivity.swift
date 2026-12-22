@@ -104,6 +104,8 @@ public struct Productivity: Sendable {
     public private(set) var focused: TimeInterval = 0
     public private(set) var distracted: TimeInterval = 0
     public var active: TimeInterval { totals.values.reduce(0, +) }
+    /// Neither focus nor a distraction. Summing decimals must not leave a negative rest.
+    public var other: TimeInterval { max(0, active - focused - distracted) }
     public var deepWork: TimeInterval { sessions.reduce(0) { $0 + $1.seconds } }
     public var score: Int? {
         guard active >= Self.threshold else { return nil }
@@ -112,9 +114,13 @@ public struct Productivity: Sendable {
 
     public init(_ blocks: [Block], overrides: [String: ActivityCategory] = [:],
                 calendar: Calendar = .current) {
+        self.init(blocks, categories: CategoryIndex(overrides), calendar: calendar)
+    }
+
+    public init(_ blocks: [Block], categories: CategoryIndex, calendar: Calendar = .current) {
         var run: FocusRun?
         for block in blocks where block.seconds > 0 {
-            let category = ActivityCategory.detect(block.activity, overrides: overrides)
+            let category = categories[block.activity]
             totals[category, default: 0] += block.seconds
             if category.kind == .distraction { distracted += block.seconds }
             if let current = run {

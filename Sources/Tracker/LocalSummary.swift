@@ -20,14 +20,19 @@ struct LocalSummary {
         """
     }
 
+    /// What stands out, in plain words. The figures around it already give the totals.
     var fallback: String {
-        let active = Fmt.duration(report.active)
-        let deep = Fmt.duration(report.deepWork)
-        let start = "You were active for \(active), with \(deep) of deep work and \(Fmt.duration(report.distracted)) of distractions."
+        var sentences: [String] = []
         if let best = report.sessions.max(by: { $0.seconds < $1.seconds }) {
-            return start + " Your longest focus session lasted \(Fmt.duration(best.seconds)) and started at \(Fmt.clock(best.start, weekday: period == .week))."
+            sentences.append("Your longest focus session lasted \(Fmt.duration(best.seconds)), "
+                             + (period == .week ? "on \(Fmt.date(best.start, "EEEE")) " : "")
+                             + "from \(Fmt.clock(best.start)) to \(Fmt.clock(best.end)).")
+        } else { sentences.append("No focus session has reached 15 minutes yet.") }
+        if let top = report.totals.max(by: { $0.value < $1.value }), top.value > 0 {
+            let name = top.key == .other ? "Uncategorized activity" : top.key.label
+            sentences.append("\(name) took \(Fmt.share(top.value, of: report.active)) of your time.")
         }
-        return start + " No focus session has reached 15 minutes yet."
+        return sentences.joined(separator: " ")
     }
 
     func generate() async throws -> String? {

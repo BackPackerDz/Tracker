@@ -57,7 +57,7 @@ h1 em { color: var(--teal); font-weight: 400; letter-spacing: -.055em }
 #preview { margin: clamp(44px, 4.25vw, 78px) auto 0; width: min(73%, 1020px) }
 .window { background: #ffffff75; padding: 7px; border-radius: 24px; border: 1px solid #ffffffe0; box-shadow: 0 42px 80px -34px #123b3345, 0 9px 22px #10251f12 }
 #zoom { position: relative; display: block; cursor: zoom-in; border-radius: 17px }
-#shot { border-radius: inherit; box-shadow: 0 0 0 1px #15352d18; aspect-ratio: 2160 / 1460; width: 100% }
+#shot { border-radius: inherit; box-shadow: 0 0 0 1px #15352d18; aspect-ratio: 2360 / 1584; width: 100% }
 .expand, dialog button { display: grid; place-items: center; position: absolute; border-radius: 50%; color: #fff; background: var(--ink); width: 42px; height: 42px; right: 16px; bottom: 16px }
 .expand { opacity: 0; transition: opacity .2s }
 #zoom:is(:hover,:focus-visible) .expand { opacity: 1 }
@@ -77,7 +77,7 @@ dd { margin-top: 3px; color: var(--muted) }
 .showcase { isolation: isolate; position: relative; display: grid; place-items: center; aspect-ratio: 4/5; border-radius: 28px; background: radial-gradient(ellipse at 22% 8%, #f2f2d8, transparent 66%),linear-gradient(145deg,#c9e4dc,#82b5a5); overflow: hidden }
 .menu-shot, .widget-shot { box-shadow: 0 15px 34px -7px #0b3a3460; border-radius: 16px }
 .menu-shot { width: 62%; margin-left: 11%; margin-bottom: 5% }
-.widget-shot { position: absolute; width: 53%; left: 8%; bottom: 8% }
+.widget-shot { position: absolute; width: 53%; left: 8%; bottom: 4.5% }
 .install { background: #e7f0e9 }
 .options { gap: 20px; align-items: stretch; margin-top: 37px; grid-template-columns: repeat(2,minmax(0,1fr)) }
 .note { max-width: 750px; margin-top: 20px; color: #374e47 }

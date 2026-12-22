@@ -234,6 +234,85 @@ final class TrackerAppTests: XCTestCase {
     }
 
     @MainActor
+    func testSelectingReplacesExtendsAndClears() {
+        let model = TrackerModel(sample: true)
+        model.select([1, 2])
+        model.select([3])
+        XCTAssertEqual(model.selection, [3])
+        model.select([1, 3, 2], extending: true)
+        XCTAssertEqual(model.selection, [3, 1, 2])
+        model.select([3, 1], extending: true)
+        XCTAssertEqual(model.selection, [2])
+        model.select([2])
+        XCTAssertTrue(model.selection.isEmpty)
+        model.select([1, 2])
+        model.select([1])
+        XCTAssertEqual(model.selection, [1], "Part of a selection narrows it instead of clearing it.")
+        model.select([], extending: true)
+        XCTAssertEqual(model.selection, [1], "Command-clicking an empty area keeps the selection.")
+        model.select([])
+        XCTAssertTrue(model.selection.isEmpty)
+    }
+
+    @MainActor
+    func testShowingOneProjectOrSourceAgainShowsEverything() throws {
+        let model = TrackerModel(sample: true)
+        let project = SampleData.projects[0]
+        model.show(only: project, byProject: true)
+        XCTAssertEqual(Set(model.visible.map(\.activity.project)), [project])
+        model.select([try XCTUnwrap(model.visible.first).id])
+        model.show(only: "Android Studio", byProject: false)
+        XCTAssertEqual(Set(model.visible.map(\.activity.source)), ["Android Studio"])
+        XCTAssertTrue(model.selection.isEmpty, "A hidden selection could be reassigned by mistake.")
+        model.show(only: "Android Studio", byProject: false)
+        XCTAssertNil(model.filter)
+        XCTAssertEqual(model.visible.count, model.blocks.count)
+    }
+
+    @MainActor
+    func testDemoShowsACompleteWeekInThePast() {
+        let model = TrackerModel(sample: true)
+        XCTAssertFalse(model.blocks.isEmpty)
+        XCTAssertTrue(model.canAdvance, "The demo starts on the first day of its week.")
+        model.changePeriod(.week)
+        XCTAssertEqual(Set(model.blocks.map { Calendar.current.startOfDay(for: $0.start) }).count, 5)
+        XCTAssertFalse(model.previousBlocks.isEmpty, "Insights need a week to compare with.")
+        XCTAssertFalse(model.canAdvance || model.isToday)
+        XCTAssertTrue(model.blocks.allSatisfy { $0.end < Date() })
+        model.navigate(to: Date())
+        XCTAssertEqual(model.range, SampleData.week)
+        XCTAssertEqual(Fmt.heading(model).title, "Last week")
+    }
+
+    @MainActor
+    func testTimelineLanesStayReadableAtAnyWidthAndLoseNothing() {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let blocks = SampleData.denseDay(starting: midnight).enumerated().map {
+            Block(id: Int64($0.offset), start: $0.element.start, end: $0.element.end, activity: $0.element.activity)
+        }
+        let day = Period.day.interval(for: midnight)
+        var detail = 0
+        for width in [420, 830, 1600] as [CGFloat] {
+            let tracks = DayTracks(blocks: blocks, day: day, lanes: [.focus, .projects, .apps], width: width, categories: CategoryIndex())
+            XCTAssertEqual(tracks.apps.flatMap(\.blocks).map(\.id), blocks.map(\.id))
+            XCTAssertEqual(tracks.pulses.reduce(0) { $0 + $1.active }, Summary(blocks).active, accuracy: 0.01)
+            // Hundreds of visits become clips wide enough for an icon.
+            XCTAssertTrue(tracks.apps.allSatisfy { tracks.x($0.end) - tracks.x($0.start) >= 25 })
+            XCTAssertGreaterThan(tracks.apps.count, detail)
+            detail = tracks.apps.count
+            // A click has to find the clip that was drawn there.
+            for clip in tracks.apps {
+                let frame = tracks.frame(clip.start, clip.end, in: .apps)
+                XCTAssertEqual(tracks.lane(at: frame.midY), .apps)
+                let date = tracks.date(at: frame.midX)
+                XCTAssertTrue(clip.start <= date && date < clip.end)
+            }
+            XCTAssertEqual(tracks.lane(at: 0), .focus)
+            XCTAssertEqual(tracks.lane(at: tracks.top(of: .projects) + 1), .projects)
+        }
+    }
+
+    @MainActor
     func testEditingAFilteredSelectionUpdatesTheWeekWithoutDoubleCounting() async throws {
         let model = TrackerModel(sample: true)
         model.filter = ""
@@ -244,7 +323,7 @@ final class TrackerAppTests: XCTestCase {
         XCTAssertEqual(model.preferences.projects.filter { $0 == "Plan" }.count, 1)
         model.assign(unassigned.id, to: newProject)
         XCTAssertNil(model.filter)
-        XCTAssertEqual(model.selected?.activity.project, "Plan")
+        XCTAssertEqual(model.visible.first { $0.id == unassigned.id }?.activity.project, "Plan")
         XCTAssertEqual(Summary(model.blocks).active, dayTotal)
         model.changePeriod(.week)
         XCTAssertEqual(Summary(model.blocks).projects["Plan"], unassigned.seconds)

@@ -108,16 +108,22 @@ enum PreviewChecks {
             precondition(valid == true, "Could not compile \(browser.name) script: \(String(describing: error))")
             print("Compiled \(browser.name) integration without reading an active tab.")
         }
+        Ink.still = true
+        let crowded = try! History(path: ":memory:")
+        for block in SampleData.denseDay(starting: Calendar.current.startOfDay(for: Date())) { try! crowded.append(block) }
+        let busy = TrackerModel(store: crowded, activitySource: { _ in nil })
+        print("Crowded day has \(busy.blocks.count) entries")
+        dashboard(busy, "crowded", dark: true)
         let welcome = TrackerModel(store: try! History(path: ":memory:"), activitySource: { _ in nil })
         precondition(welcome.showsWelcome && !welcome.shouldShowWidget)
-        snapshot(Dashboard(model: welcome) {}, "welcome", width: 910, height: 640)
+        dashboard(welcome, "welcome", width: 910, height: 640)
+        dashboard(welcome, "welcome-dark", dark: true)
         let model = TrackerModel(sample: true)
         precondition(model.failure == nil && !model.enabled)
-        model.navigate(to: Period.week.interval(for: Date()).start)
-        let selected = model.blocks.first { $0.activity.project.isEmpty }!
-        model.selectedID = selected.id
+        model.navigate(to: SampleData.week.start)
+        let unassigned = model.blocks.filter { $0.activity.project.isEmpty }.map(\.id)
         let before = Summary(model.blocks)
-        precondition(before.active > 0 && before.unassigned == 42 * 60)
+        precondition(before.active > 0 && before.unassigned == 50 * 60)
         let store = try! History(path: ":memory:")
         let offset = Calendar.current.startOfDay(for: Date()).timeIntervalSince(model.range.start)
         for block in model.blocks {
@@ -131,27 +137,49 @@ enum PreviewChecks {
         snapshot(panel, "menu", width: size.width, height: size.height)
         snapshot(panel, "menu-dark", dark: true, width: size.width, height: size.height)
         snapshot(WidgetView(model: menuModel) {}, "widget", dark: true, width: 310, height: 70)
+        menuModel.suggestion = .rest
+        let reminder = NSHostingView(rootView: panel).fittingSize
+        snapshot(panel, "menu-reminder", dark: true, width: reminder.width, height: reminder.height)
+        menuModel.suggestion = nil
+        menuModel.startSession(.focus)
+        snapshot(WidgetView(model: menuModel) {}, "widget-timer", dark: true, width: 310, height: 70)
+        snapshot(ShieldView(model: menuModel), "shield", dark: true, width: 900, height: 560)
+        snapshot(ShieldView(model: menuModel), "shield-small", width: 350, height: 212)
+        menuModel.update { $0.projects = SampleData.projects }
+        dashboard(menuModel, "today", dark: true)
+        menuModel.cancelSession()
         menuModel.toggleTracking()
-        snapshot(Dashboard(model: model) {}, "day")
+        dashboard(model, "day")
+        dashboard(model, "day-dark", dark: true)
+        model.show(only: SampleData.projects[0], byProject: true)
+        dashboard(model, "filter", dark: true)
+        model.filter = nil
+        model.select(unassigned)
+        precondition(model.selection == unassigned)
+        dashboard(model, "selection")
+        dashboard(model, "selection-compact", dark: true, width: 910, height: 640)
         model.showInsights = true
-        snapshot(Dashboard(model: model) {}, "insights")
-        snapshot(Dashboard(model: model) {}, "compact", width: 910, height: 640)
+        dashboard(model, "insights")
+        dashboard(model, "insights-dark", dark: true)
+        dashboard(model, "insights-compact", width: 910, height: 640)
         model.showInsights = false
-        model.assign(selected.id, to: model.preferences.projects[0])
-        precondition(Summary(model.blocks).unassigned == 0)
+        model.assign(unassigned, to: model.preferences.projects[0])
+        precondition(Summary(model.blocks).unassigned == 0 && model.selection.isEmpty)
+        dashboard(model, "compact", width: 910, height: 640)
         model.changePeriod(.week)
         precondition(Summary(model.blocks).active >= before.active)
-        model.byProject = false
-        snapshot(Dashboard(model: model) {}, "week", dark: true)
+        dashboard(model, "week")
+        dashboard(model, "week-dark", dark: true)
         model.showInsights = true
-        snapshot(Dashboard(model: model) {}, "comparison", dark: true)
+        dashboard(model, "comparison", dark: true)
         model.update {
             $0.schedule = WorkSchedule()
             $0.reminders = true
         }
-        snapshot(PreferencesView(model: model, page: 3), "automation", width: 610, height: 560)
-        snapshot(PreferencesView(model: model, page: 4), "connections", width: 610, height: 560)
-        snapshot(PreferencesView(model: model, page: 2), "privacy", width: 610, height: 560)
+        let pages = [(0, "tracking", true), (3, "automation", false), (4, "connections", true), (1, "rules", false), (2, "privacy", false)]
+        for (page, name, dark) in pages {
+            snapshot(PreferencesView(model: model, page: page), name, dark: dark, width: PreferencesView.size.width, height: PreferencesView.size.height)
+        }
         precondition(!model.enabled)
         model.clear()
         precondition(model.blocks.isEmpty)
@@ -160,20 +188,41 @@ enum PreviewChecks {
         print("In-memory day, reassignment, week, deletion and idle API passed")
     }
 
+    static func dashboard(_ model: TrackerModel, _ name: String, dark: Bool = false,
+                          width: CGFloat = 1180, height: CGFloat = 760) {
+        snapshot(Dashboard(model: model) {}, name, dark: dark, width: width, height: height, titled: true)
+    }
+
     static func snapshot<V: View>(_ view: V, _ name: String, dark: Bool = false,
-                                  width: CGFloat = 1080, height: CGFloat = 730) {
+                                  width: CGFloat = 1180, height: CGFloat = 760, titled: Bool = false) {
         let root = view.frame(width: width,height: height).environment(\.locale,Locale(identifier:"en_US"))
             .environment(\.colorScheme, dark ? .dark : .light)
         let host = NSHostingView(rootView: root)
         let rect = NSRect(x: 0,y: 0,width:width,height:height)
-        let window = NSWindow(contentRect: rect,styleMask: [.borderless],backing:.buffered,defer:false)
+        // The same window as the hidden title bar style, never ordered on screen.
+        let window = NSWindow(contentRect: rect, styleMask: titled ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView] : [.borderless],
+                              backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.contentView = host
         host.frame = rect
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date()+0.2)
-        let rep = host.bitmapImageRepForCachingDisplay(in: rect)!
-        host.cacheDisplay(in: rect, to: rep)
+        let canvas = titled ? host.superview ?? host : host
+        let rep = canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds)!
+        canvas.cacheDisplay(in: canvas.bounds, to: rep)
+        if titled {
+            // Cut the corners like the window server does, so the image fits any background.
+            let corners = NSBezierPath(rect: canvas.bounds)
+            corners.append(NSBezierPath(roundedRect: canvas.bounds, xRadius: 10, yRadius: 10))
+            corners.windingRule = .evenOdd
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            NSGraphicsContext.current?.compositingOperation = .clear
+            corners.fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
         let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(".build/preview-\(name).png")
         try! rep.representation(using:.png,properties:[:])!.write(to: file)
     }

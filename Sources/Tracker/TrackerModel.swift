@@ -63,7 +63,6 @@ final class TrackerModel: NSObject {
     private(set) var preferences = Preferences()
     private(set) var hasHistory = false
     private(set) var blocks: [Block] = []
-    private(set) var sourceOrder: [String] = []
     private(set) var enabled = false
     private(set) var idle = false
     private(set) var warning: String?
@@ -73,7 +72,6 @@ final class TrackerModel: NSObject {
     private(set) var remaining = 0
     var finished: Session?
     var failure: String?
-    var selectedID: Int64? { didSet { selection.removeAll() } }
     var selection: [Int64] = []
     var filter: String? { didSet { selection.removeAll() } }
     var byProject = true { didSet { filter = nil } }
@@ -120,8 +118,7 @@ final class TrackerModel: NSObject {
             }
             refresh()
             classifyVisibleDomains()
-            if sample { selectedID = blocks.first(where: { $0.activity.project.isEmpty })?.id }
-            else {
+            if !sample {
                 enabled = preferences.schedule == nil && preferences.trackAtLaunch == true && ready
                 tick()
                 updateTimer()
@@ -131,19 +128,19 @@ final class TrackerModel: NSObject {
 
     var range: DateInterval { period.interval(for: day) }
     var isToday: Bool { range.contains(Date()) && Date() < range.end }
-    var canAdvance: Bool { range.end < (sample ? Period.week.interval(for: Date()).end : Date()) }
+    var canAdvance: Bool { range.end <= latest }
+    private var latest: Date { sample ? SampleData.week.end - 1 : Date() }
     var visible: [Block] {
         guard let filter else { return blocks }
         return blocks.filter { byProject ? $0.activity.project == filter : $0.activity.source == filter }
     }
-    var selected: Block? { visible.first(where: { $0.id == selectedID }) ?? visible.last }
     var running: Bool { enabled && session != .rest && suspended.isEmpty }
     var status: String {
         if sample { return "Demo" }
-        if !enabled { return "Tracking paused" }
+        if !enabled { return "Paused" }
         if session == .rest { return "On a break" }
         if idle || !suspended.isEmpty { return "Idle" }
-        return "Tracking active"
+        return "Tracking"
     }
     var countdown: String { String(format: "%02d:%02d", remaining/60, remaining%60) }
     var ready: Bool { history != nil && failure == nil }
@@ -233,9 +230,8 @@ final class TrackerModel: NSObject {
     }
 
     func navigate(to value: Date) {
-        day = min(value, sample ? Period.week.interval(for: Date()).end - 1 : Date())
+        day = min(value, latest)
         followingToday = isToday
-        selectedID = nil
         filter = nil
         refresh()
         classifyVisibleDomains()
@@ -296,6 +292,23 @@ final class TrackerModel: NSObject {
         return value
     }
 
+    /// Replace the selection, or add to it. Choosing the same activity again clears it.
+    func select(_ ids: [Int64], extending: Bool = false) {
+        let chosen = Set(ids), current = Set(selection)
+        if chosen.isSubset(of: current), extending || chosen.count == current.count {
+            selection.removeAll { chosen.contains($0) }
+        } else {
+            selection = extending ? selection + ids.filter { !current.contains($0) } : ids
+        }
+    }
+
+    /// Focus the whole screen on one project or one source. The same choice again shows everything.
+    func show(only name: String, byProject project: Bool) {
+        let clears = filter == name && byProject == project
+        byProject = project
+        filter = clears ? nil : name
+    }
+
     func assign(_ id: Int64, to project: String) {
         assign([id], to: project)
     }
@@ -304,7 +317,7 @@ final class TrackerModel: NSObject {
         do {
             try history?.assign(ids, project: project)
             if byProject { filter = nil }
-            selectedID = ids.first
+            selection = []
             refresh()
         } catch { fail(error) }
     }
@@ -316,8 +329,6 @@ final class TrackerModel: NSObject {
         previousRange = nil
         recorder.reset()
         current = nil
-        sourceOrder = []
-        selectedID = nil
         filter = nil
         idle = false
         warning = nil
@@ -400,11 +411,7 @@ final class TrackerModel: NSObject {
                 refreshCalendar()
             }
             hasHistory = result.isEmpty ? try history?.hasActivity() == true : true
-            if result != blocks {
-                blocks = result
-                var known = Set(sourceOrder)
-                for b in result where known.insert(b.activity.source).inserted { sourceOrder.append(b.activity.source) }
-            }
+            if result != blocks { blocks = result }
         } catch { fail(error) }
     }
 
@@ -599,26 +606,14 @@ final class TrackerModel: NSObject {
     }
 
     private func populateExample() throws {
-        preferences.projects = ["Atlas Mobile", "North Studio", "Orbit Web"]
-        day = Period.week.interval(for: Date()).start
+        preferences.projects = SampleData.projects
+        let monday = SampleData.week.start
+        day = monday
         followingToday = false
-        let rows: [(Int,Int,String,String,Int)] = [
-            (0,64,"Android Studio","",0),(64,19,"Google Chrome","github.com",0),
-            (83,12,"Slack","",0),(108,57,"Figma","",1),(165,22,"Zoom","",1),
-            (187,8,"Google Chrome","reddit.com",1),
-            (240,42,"Google Chrome","github.com",-1),(282,30,"Android Studio","",0),
-            (312,48,"Code","",2),(375,42,"Code","",2),(417,21,"Google Chrome","localhost",2),
-            (438,42,"Android Studio","",0)
-        ]
-        let monday = Period.week.interval(for: day).start
-        for i in -7...6 where i != -2 && i != -1 && i < 5 {
-            let start = Calendar.current.date(byAdding: .day, value: i, to: monday)!.addingTimeInterval(9 * 3600)
-            let count = rows.count - abs(i * 3) % 5 - (i < 0 ? 1 : 0)
-            for (minute, duration, app, host, project) in rows.prefix(count) {
-                let activity = Activity(app: app, bundle: app, domain: host,
-                                        project: project < 0 ? "" : preferences.projects[project])
-                let time = start.addingTimeInterval(Double(minute * 60))
-                try history?.append(Block(start: time, end: time + Double(duration * 60), activity: activity))
+        for week in [1, 0] {
+            for weekday in 0..<5 {
+                let date = Calendar.current.date(byAdding: .day, value: weekday - 7 * week, to: monday)!
+                for block in SampleData.day(weekday, starting: date, week: week) { try history?.append(block) }
             }
         }
     }

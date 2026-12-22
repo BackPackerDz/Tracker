@@ -49,15 +49,28 @@ struct ShieldView: View {
     let model: TrackerModel
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "scope").font(.system(size: 32)).foregroundStyle(Ink.accent)
-            Text("Focus · \(model.countdown)").font(.title.bold()).monospacedDigit()
-            Text(model.blockedHost ?? "").font(.headline).lineLimit(1).truncationMode(.middle)
-            Text("Switch tabs to keep working.").foregroundStyle(Ink.secondary)
+        // The smallest browser window it covers leaves about 200 points.
+        ViewThatFits(in: .vertical) {
+            content(size: 64, roomy: true)
+            content(size: 38, roomy: false)
+        }
+        .foregroundStyle(Ink.primary).padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Ink.paper)
+    }
+
+    /// Going back to work needs no button here, so neither way out stands out.
+    private func content(size: CGFloat, roomy: Bool) -> some View {
+        VStack(spacing: 0) {
+            if roomy { BrandMark(height: 40).padding(.bottom, 26) }
+            Text(model.countdown).font(.system(size: size, weight: .semibold)).tracking(size * -0.025).monospacedDigit()
+                .accessibilityLabel("Focus, \(model.countdown) left")
+            Text((model.blockedHost ?? "This site") + " is covered until the timer ends.")
+                .font(.system(size: 15, weight: .medium)).lineLimit(1).truncationMode(.middle).padding(.top, roomy ? 10 : 4)
+            Text("Switch tabs to keep working.").font(.system(size: 13)).foregroundStyle(Ink.secondary).padding(.top, 4)
             HStack(spacing: 10) {
-                Button("End focus") { model.cancelSession() }.buttonStyle(TrackerButton())
-                Button("Allow 5 minutes") { model.allowSite() }.buttonStyle(TrackerButton(filled: true))
-            }
-        }.padding(12).frame(maxWidth: .infinity, maxHeight: .infinity).background(Ink.paper)
+                Button("Allow 5 minutes") { model.allowSite() }
+                Button("End focus") { model.cancelSession() }
+            }.buttonStyle(TrackerButton()).padding(.top, roomy ? 26 : 14)
+        }
     }
 }

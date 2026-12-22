@@ -12,6 +12,8 @@ swift Support/Icon.swift "$icons"
 iconutil -c icns "$icons" -o "$app/Contents/Resources/Tracker.icns"
 cp Support/Info.plist "$app/Contents/Info.plist"
 install -m 755 "$bin/Tracker" "$app/Contents/MacOS/Tracker"
+# Release builds carry no debug symbols or build paths.
+if [[ "$config" = release ]]; then strip -S "$app/Contents/MacOS/Tracker"; fi
 plutil -lint "$app/Contents/Info.plist"
 if [[ -n "${TRACKER_SIGNING_IDENTITY:-}" ]]; then
     codesign --force --options runtime --timestamp --entitlements Support/Tracker.entitlements \

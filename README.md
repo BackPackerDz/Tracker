@@ -3,13 +3,13 @@
 [![macOS tests](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml/badge.svg)](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Tracker shows where your time went. It follows the active app, groups activity into a timeline, and lets you assign blocks to projects. See when you had uninterrupted time, compare your week with the last one and get a summary on your Mac. No account or server is required.
+Tracker shows where your time went. It follows the active app, turns each day into readable sessions on a timeline, and lets you assign them to projects. See when you had uninterrupted time, compare your week with the last one and get a summary on your Mac. No account or server is required.
 
-**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.7.0 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.7.0/Tracker-0.7.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.7.0) · [Build from source](#build-from-source)
+**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.8.0 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.0/Tracker-0.8.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.0) · [Build from source](#build-from-source)
 
 **Preview build.** The DMG contains a locally signed app without Apple notarization. Gatekeeper may block it. You can [build the app locally](#build-from-source) or wait for a notarized release.
 
-![Day view showing 6 hours and 47 minutes of activity, a project breakdown, and a selected GitHub entry](docs/day.png)
+![Day view with 6 hours and 36 minutes of activity, a focus waveform above projects and apps, and a list of sessions](docs/day.png)
 
 *All screenshots use sample data.*
 
@@ -25,23 +25,31 @@ The disk image requires an Apple silicon Mac running macOS 14 or later.
 
 1. **Try the demo.** Choose **Explore demo** on the welcome screen to explore a sample week. Changes in the demo disappear when you exit.
 2. **Start tracking.** Use the play button, switch to another app for a few seconds, then return to Tracker. It ignores its own window. Press ⇧⌘T in Tracker to pause or resume.
-3. **Assign time.** Select a block or an activity log entry and choose a project. Drag across the timeline to assign several blocks at once. Keys 1–5 select the first five projects. Gaps between blocks never count toward a project.
+3. **Assign time.** Select a session or a clip on the timeline, then choose a project in the bar that appears. Drag across the timeline to select a whole stretch. Keys 1–5 assign the first five projects and Esc clears the selection. Gaps never count toward a project.
 4. **Automate future entries.** In Settings, create a rule for an app, domain, or window title keyword. Exclusions take precedence, followed by title, domain, and app matches. The newest rule wins within each category.
-5. **Take a break.** Start a focus or break timer from the toolbar or menu bar. Breaks pause tracking. Enable notifications if you want reminders while Tracker is in the background.
+5. **Take a break.** Start a focus or break timer from the sidebar or menu bar. Breaks pause tracking. Enable notifications if you want reminders while Tracker is in the background.
 
 Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launches start paused by default. When upgrading, quit the previous copy before opening the new one. Your existing history, projects and tracking rules stay on this Mac.
 
-Tracker 0.7 ignores late browser readings after an app switch. If two older entries overlap, reports count the shared time once and preserve the original records.
+Since version 0.7, Tracker ignores late browser readings after an app switch. If two older entries overlap, reports count the shared time once and preserve the original records.
+
+## Read your day
+
+- **Focus depth** rises while you stay focused and reaches full height after about 15 minutes. It falls when you switch to something else, faster for distractions. Green is focus, gray is other activity and orange is distractions.
+- **Projects** and **Apps** show what you worked on below the waveform. Hatched clips have no project yet. Dots mark time without tracking. Hover over the timeline for details.
+- **Sessions** groups short app switches into longer stretches of work. **All entries** lists every recorded change.
+
+Click a project in the sidebar, or an app or site in the list, to show only that time. Click it again to see everything. Press ⌘1 for Activity, ⌘2 for Insights, ⌘[ and ⌘] to change the day or week, and ⌘T to return to today.
 
 ## Check today from the widget or menu bar
 
-The floating widget appears below the menu bar when you start tracking for the first time. Drag the waveform to move it, click the time to see your statistics or use the × to hide it. Click **Widget** in Tracker or press **⇧⌘K** while Tracker is active to bring it back to the top right of your current screen. **Settings → Tracking** lets you change the daily goals of eight active hours and four focused hours.
+The floating widget appears below the menu bar when you start tracking for the first time. It shows your last hour next to your active and focused time. Drag the waveform to move it, click the time to see your statistics or use the × to hide it. Click the widget icon at the bottom of the sidebar or press **⇧⌘K** while Tracker is active to bring it back to the top right of your current screen. **Settings → Tracking** lets you change the daily goals of eight active hours and four focused hours.
 
-<img src="docs/widget.png" width="310" alt="Floating widget with active time, focus and two progress bars">
+<img src="docs/widget.png" width="310" alt="Floating widget with the last hour as a waveform, active time and focused time">
 
 Click the **time or waveform in the macOS menu bar**. On smaller displays with a camera notch, look for a number such as **1h56**. You can also press **⇧⌘J** while Tracker is active. The panel shows today's activity even while the dashboard shows another date or a filtered list. Pause or resume tracking, start a focus or break timer, or choose **Insights** for today's full report.
 
-<img src="docs/menu.png" width="348" alt="Menu bar panel with today's activity, goals, categories and timer controls">
+<img src="docs/menu.png" width="348" alt="Menu bar panel with today's active time, goal, focus waveform, categories and timer controls">
 
 Choose **Settings → Tracking → Menu bar** to show active time, focused time, focus score or just the icon. A running timer replaces the number until the session ends. The icon-only setting keeps the menu bar compact throughout.
 
@@ -49,18 +57,18 @@ Choose **Settings → Tracking → Menu bar** to show active time, focused time,
 
 Open **Insights** for a day or week. Hover over a chart bar to see durations. Each comparison uses the entire preceding day or week, even when the selected period is still in progress.
 
-![Weekly insights with active time, distractions, deep work sessions and the previous week's totals](docs/comparison.png)
+![Weekly insights with active time, focus, deep work, distractions and the change since the week before](docs/comparison.png)
 
-Tracker estimates focus from the apps and domains you use. You can change a source’s category from the activity log. This updates past and future insights for that source without affecting its project. Choose the first item (**Auto** or **AI**) to undo a correction.
+Tracker estimates focus from the apps and domains you use. To change a source’s category, right-click it under **Apps and sites** or select one of its entries. This updates past and future insights for that source without affecting its project. Choose the first item (**Auto** or **AI**) to undo a correction.
 
 - Development, writing, design and research count as focused time. Social media and entertainment count as distractions. Other categories are neutral.
 - Deep work is focused time in runs of at least 15 active minutes. Untracked gaps of up to 30 seconds can connect blocks, but never add time. Each run ends at midnight or when a different kind of activity starts.
 - Switching from at least one minute of focus to a neutral or distracting activity within 30 seconds counts as one interruption.
 - After 15 active minutes, the score out of 100 is 60% of the focused share plus 40% of the deep work share. An hour of focus with 30 minutes of deep work in a two-hour workday scores 40. This is a measure of app usage. It cannot tell whether a particular task was valuable.
 
-![Hourly focus, neutral activity and distractions with time by category](docs/insights.png)
+![Daily insights with the focus score, activity by hour, time by category and deep work sessions](docs/insights.png)
 
-**View summary** shows a numerical summary. On compatible Macs with macOS 26 and Apple Intelligence available, you can request an English summary using the on-device model. It receives aggregate durations and counts only. Generated text may be inaccurate. The numerical summary works without AI.
+A short numerical summary appears next to the score. On compatible Macs with macOS 26 and Apple Intelligence available, **Get insight** writes an English summary with the on-device model. It receives aggregate durations and counts only. Generated text may be inaccurate. The numerical summary works without AI.
 
 ### Optional website classification
 
@@ -68,9 +76,9 @@ On macOS 26 with Apple Intelligence available, turn on **Settings → Privacy �
 
 Manual choices take priority, followed by built-in rules. For example, Tracker classifies Google Calendar as **Planning**, Google AI Studio as **Development**, and Google sign-in as **Other**. It treats professional networks such as LinkedIn as **Career**, a neutral category. Google Play stays neutral because the store and the developer console share one hostname.
 
-For remaining sites, Tracker gives the on-device model only the hostname. It never loads the website or sends the page title, path, query, project or activity log to the model. **AI** marks a prediction in the journal. The model can be wrong and should return **Other** when it cannot identify the service.
+For remaining sites, Tracker gives the on-device model only the hostname. It never loads the website or sends the page title, path, query, project or activity log to the model. **AI** marks a prediction in the category menu. The model can be wrong and should return **Other** when it cannot identify the service.
 
-Tracker stores predictions locally per hostname. When classification is on, version 0.7 revisits older predictions as you view or use those sites. It keeps the previous label until a new result is available. Turning off classification or clearing activity removes the cache and preserves your manual corrections. With no model available, built-in rules and corrections still work.
+Tracker stores predictions locally per hostname. When classification is on, Tracker revisits older predictions as you view or use those sites. It keeps the previous label until a new result is available. Turning off classification or clearing activity removes the cache and preserves your manual corrections. With no model available, built-in rules and corrections still work.
 
 ## Set a routine
 
@@ -89,9 +97,9 @@ Both options in **Settings → Connections** start off. They work locally withou
 
 ## Review your week
 
-Switch between projects and apps to see how you split your time. Select a day to inspect individual entries.
+The week view lines up your days on one time scale. Each row shows the focus waveform above your projects, with the total on the right. Click a day to open it.
 
-![Dark mode week view with daily totals and the time spent in each app or website](docs/week.png)
+![Dark mode week view with a focus waveform, projects and a total for each day](docs/week.png)
 
 ## Privacy
 
@@ -101,15 +109,15 @@ Switch between projects and apps to see how you split your time. Select a day to
 - **Window title rules** require Accessibility. Matching happens in memory. Tracker saves your keywords and discards window titles. The five supported browsers also require domain tracking for title rules.
 - **Local storage** uses SQLite at `~/Library/Application Support/Tracker/history.sqlite`. Tracker does not separately encrypt the database. Clearing activity keeps settings, including projects, rules, schedules and category corrections that can identify apps or domains.
 
-Times are estimates. Tracker checks for app switches and samples the foreground app every three seconds, or once a second during a timer. Brief tab changes may be missed. Hatched gaps indicate time without tracking.
+Times are estimates. Tracker checks for app switches and samples the foreground app every three seconds, or once a second during a timer. Brief tab changes may be missed. Dotted gaps indicate time without tracking.
 
 ## Build from source
 
 Use Xcode with Swift 5.10 or later. Build with Xcode 26 or later for on-device AI support. The Swift package has no external dependencies. Quit Tracker before installing. These commands install the tagged version into your own Applications folder without administrator access.
 
 ```sh
-git clone --depth 1 --branch v0.7.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.7.0 &&
-cd Tracker-0.7.0 && ./scripts/install.sh
+git clone --depth 1 --branch v0.8.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.0 &&
+cd Tracker-0.8.0 && ./scripts/install.sh
 ```
 
 Open `~/Applications/Tracker.app`. To build without installing, run `./scripts/build.sh` and open `build/Tracker.app`. Both paths build for the current Mac and sign locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications, login items and optional browser access. See the [release guide](Support/RELEASING.md) for disk images and notarization.
@@ -122,7 +130,7 @@ swift build
 .build/debug/Tracker --check-preview
 ```
 
-The preview check renders the activity log, insights and automation settings with sample data in `.build/`. GitHub Actions runs the Swift tests and builds the app on macOS for pushes to main and pull requests.
+The preview check renders every screen with sample data in `.build/`. GitHub Actions runs the Swift tests and builds the app on macOS for pushes to main and pull requests.
 
 Additional local checks are available.
 

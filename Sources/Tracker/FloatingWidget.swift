@@ -5,25 +5,6 @@ struct DailyGoal {
     let seconds: TimeInterval
     let target: Int
     var fraction: Double { min(1, max(0, seconds / Double(max(1, target) * 60))) }
-    var percent: String { "\(Int(100 * fraction)) %" }
-}
-
-struct GoalProgress: View {
-    let report: Productivity
-    let preferences: Preferences
-    var body: some View {
-        VStack(spacing: 7) {
-            row("Activity", DailyGoal(seconds: report.active, target: preferences.activeGoal), Ink.accent)
-            row("Focus", DailyGoal(seconds: report.focused, target: preferences.focusGoal), Ink.palette[0])
-        }
-    }
-    private func row(_ title: String, _ goal: DailyGoal, _ color: Color) -> some View {
-        HStack {
-            Text("\(title) · \(Fmt.duration(Double(goal.target) * 60))").frame(width: 111, alignment: .leading)
-            ProgressView(value: goal.fraction).tint(color)
-            Text(goal.percent).frame(width: 42, alignment: .trailing).monospacedDigit()
-        }.font(.callout).foregroundStyle(Ink.secondary).accessibilityElement(children: .combine)
-    }
 }
 
 @MainActor
@@ -39,6 +20,7 @@ final class FloatingWidget: NSObject {
         self.model = model
         super.init()
         panel.title = "Tracker · Widget"
+        panel.appearance = NSAppearance(named: .darkAqua)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -112,46 +94,66 @@ private struct DragGrip: NSViewRepresentable {
 struct WidgetView: View {
     let model: TrackerModel
     let open: () -> Void
-    private let mint = Color(red: 0.48, green: 0.86, blue: 0.72)
-    private let blue = Color(red: 0.58, green: 0.75, blue: 1)
+
     var body: some View {
-        let report = model.todayReport
-        HStack(spacing: 8) {
-            Image(systemName: "waveform").font(.system(size: 19, weight: .medium))
-                .foregroundStyle(model.running && !model.idle ? mint : .gray)
-                .frame(width: 32, height: 62).overlay(DragGrip())
-                .help("Drag to move the widget")
+        let categories = CategoryIndex(model.categories)
+        let report = Productivity(model.todayBlocks, categories: categories)
+        let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+        HStack(spacing: 13) {
+            LastHour(model: model, categories: categories).frame(width: 50, height: 62).overlay(DragGrip())
+                .help("Your last hour. Drag to move the widget.")
             Button(action: open) {
-                HStack(spacing: 16) {
+                HStack(spacing: 14) {
                     metric(model.running && !model.idle ? "Today" : model.status,
-                           Fmt.duration(report.active), DailyGoal(seconds: report.active, target: model.preferences.activeGoal), mint)
+                           DailyGoal(seconds: report.active, target: model.preferences.activeGoal)) {
+                        DurationText(seconds: report.active, size: 18)
+                    } bar: { KindBar(report) }
                     if let session = model.session {
                         let minutes = session == .focus ? model.preferences.focusMinutes : model.preferences.breakMinutes
-                        metric(session.rawValue, model.countdown, DailyGoal(seconds: Double(model.remaining), target: minutes), blue)
+                        metric(session.rawValue + " timer", DailyGoal(seconds: Double(model.remaining), target: minutes)) {
+                            Text(model.countdown).font(.system(size: 18, weight: .semibold)).monospacedDigit()
+                        } bar: { Capsule().fill(Ink.accent) }
                     } else {
-                        metric("Focus", Fmt.duration(report.focused), DailyGoal(seconds: report.focused, target: model.preferences.focusGoal), blue)
+                        metric("Focus", DailyGoal(seconds: report.focused, target: model.preferences.focusGoal)) {
+                            DurationText(seconds: report.focused, size: 18)
+                        } bar: { Capsule().fill(Ink.focus) }
                     }
                 }.contentShape(Rectangle())
-            }.help("Show today's stats").accessibilityLabel("Today, \(Fmt.duration(report.active)) active, \(Fmt.duration(report.focused)) focused")
-            Button(action: model.hideWidget) {
-                Image(systemName: "xmark").font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.7)).frame(width: 24, height: 30).contentShape(Rectangle())
-            }.help("Hide widget · ⇧⌘K to bring it back").accessibilityLabel("Hide widget")
-        }.buttonStyle(.plain).padding(.horizontal, 10).frame(width: 310, height: 70)
-            .background(Color(red: 0.08, green: 0.11, blue: 0.15).opacity(0.98), in: RoundedRectangle(cornerRadius: 19))
-            .overlay(RoundedRectangle(cornerRadius: 19).strokeBorder(.white.opacity(0.18)))
-            .environment(\.colorScheme, .dark)
+            }.buttonStyle(.plain).help("Show today's stats")
+                .accessibilityLabel("Today, \(Fmt.duration(report.active)) active, \(Fmt.duration(report.focused)) focused")
+            Button(action: model.hideWidget) { Label("Hide widget", systemImage: "xmark") }
+                .buttonStyle(IconButton(size: 24)).help("Hide widget · ⇧⌘K to bring it back")
+        }
+        .foregroundStyle(Ink.primary).padding(.leading, 13).padding(.trailing, 9).frame(width: 310, height: 70)
+        .background(Ink.paper.opacity(0.98), in: shape).overlay(shape.strokeBorder(.white.opacity(0.16)))
+        .environment(\.colorScheme, .dark)
     }
 
-    private func metric(_ label: String, _ value: String, _ goal: DailyGoal, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).foregroundStyle(.white.opacity(0.74)).font(.system(size: 11, weight: .medium)).lineLimit(1)
-            Text(value).foregroundStyle(.white).font(.system(size: 18, weight: .semibold, design: .rounded)).monospacedDigit()
-            GeometryReader { proxy in
-                Capsule().fill(.white.opacity(0.14)).overlay(alignment: .leading) {
-                    Capsule().fill(color).frame(width: proxy.size.width * goal.fraction)
-                }
-            }.frame(height: 4)
+    private func metric<Value: View, Bar: View>(_ label: String, _ goal: DailyGoal, @ViewBuilder value: () -> Value,
+                                                @ViewBuilder bar: () -> Bar) -> some View {
+        let bar = bar()
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.secondary).lineLimit(1)
+            value().frame(height: 21)
+            Capsule().fill(Ink.track).frame(height: 4).overlay(alignment: .leading) {
+                GeometryReader { proxy in bar.frame(width: proxy.size.width * goal.fraction) }
+            }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The last hour, five minutes per bar. It is also the handle that moves the widget.
+private struct LastHour: View {
+    let model: TrackerModel
+    let categories: CategoryIndex
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let range = DateInterval(start: context.date - 3600, duration: 3600)
+            let pulses = Pulse.slices(model.todayBlocks, in: range, count: 12, categories: categories)
+            if pulses.contains(where: { $0.active > 0 }) {
+                PulseBars(pulses: pulses, slice: 300, thickness: 2.6).frame(height: 36)
+            } else { BrandMark(height: 24, color: model.running && !model.idle ? Ink.accent : Ink.empty) }
+        }
     }
 }

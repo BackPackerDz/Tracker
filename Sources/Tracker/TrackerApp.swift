@@ -54,6 +54,7 @@ struct TrackerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = TrackerModel()
     @State private var example: TrackerModel?
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         Window("Tracker", id: "dashboard") {
@@ -64,12 +65,22 @@ struct TrackerApp: App {
                 .onAppear { NSApp.activate(ignoringOtherApps: true) }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1080, height: 730)
+        .defaultSize(width: 1180, height: 760)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") {
                     NotificationCenter.default.post(name: .trackerSettings, object: nil)
                 }.keyboardShortcut(",").disabled(example != nil)
+            }
+            CommandMenu("Go") {
+                let shown = example ?? model
+                let unit = shown.period.rawValue
+                Button("Activity") { go { $0.showInsights = false } }.keyboardShortcut("1").disabled(shown.showsWelcome)
+                Button("Insights") { go { $0.showInsights = true } }.keyboardShortcut("2").disabled(shown.showsWelcome)
+                Divider()
+                Button("Previous \(unit)") { go { $0.step(-1) } }.keyboardShortcut("[").disabled(shown.showsWelcome)
+                Button("Next \(unit)") { go { $0.step(1) } }.keyboardShortcut("]").disabled(!shown.canAdvance)
+                Button("Today") { go { $0.navigate(to: Date()) } }.keyboardShortcut("t").disabled(shown.isToday || shown.sample)
             }
             CommandMenu("Tracking") {
                 Button("Today’s overview") { delegate.menuBar?.toggle() }
@@ -85,6 +96,12 @@ struct TrackerApp: App {
                     .disabled(model.enabled || model.session != nil)
             }
         }
+    }
+
+    /// Act on the data on screen, and bring the window back if it was closed.
+    private func go(_ action: (TrackerModel) -> Void) {
+        action(example ?? model)
+        openWindow(id: "dashboard")
     }
 
     private func toggleExample() {

@@ -14,8 +14,8 @@ extension Rule.Field {
     var example: String {
         switch self {
         case .app: "Exact name, e.g. Xcode"
-        case .domain: "Domain, e.g. github.com"
-        case .title: "Text in the window title"
+        case .domain: "e.g. github.com"
+        case .title: "Text it contains"
         }
     }
 }
@@ -47,33 +47,57 @@ struct PreferencesView: View {
         })
     }
 
+    static let size = CGSize(width: 740, height: 580)
+    private struct Page: Identifiable {
+        let id: Int, title: String, symbol: String
+    }
+    private static let pages = [
+        Page(id: 0, title: "Tracking", symbol: "waveform"),
+        Page(id: 3, title: "Automation", symbol: "clock.arrow.2.circlepath"),
+        Page(id: 4, title: "Connections", symbol: "link"),
+        Page(id: 1, title: "Rules", symbol: "slider.horizontal.3"),
+        Page(id: 2, title: "Privacy", symbol: "hand.raised")
+    ]
+
+    private var navigation: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Settings").font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                .padding(.leading, 10).padding(.top, 8).padding(.bottom, 14)
+            ForEach(Self.pages) { item in
+                SidebarItem(title: item.title, symbol: item.symbol, chosen: page == item.id) { page = item.id }
+            }
+            Spacer()
+        }.padding(10).frame(width: 180).background(Ink.rail)
+    }
+
+    private var content: some View {
+        Form {
+            switch page {
+            case 1: rules
+            case 2: privacy
+            case 3: automation
+            case 4: connections
+            default: tracking
+            }
+        }.formStyle(.grouped).scrollContentBackground(.hidden)
+            // A new page starts at the top.
+            .id(page)
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Settings").font(.title2.bold())
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-            }.padding(20)
-            Picker("Section", selection: $page) {
-                Text("Tracking").tag(0)
-                Text("Automation").tag(3)
-                Text("Connections").tag(4)
-                Text("Rules").tag(1)
-                Text("Privacy").tag(2)
-            }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, 20).padding(.bottom, 14)
-            Divider()
-            Form {
-                switch page {
-                case 1: rules
-                case 2: privacy
-                case 3: automation
-                case 4: connections
-                default: tracking
-                }
-            }.formStyle(.grouped)
+        HStack(spacing: 0) {
+            navigation
+            VStack(spacing: 0) {
+                content
+                Ink.line.frame(height: 1)
+                HStack {
+                    Spacer()
+                    Button("Done") { dismiss() }.buttonStyle(TrackerButton(filled: true)).keyboardShortcut(.defaultAction)
+                }.padding(.horizontal, 20).frame(height: 54)
+            }
         }
-        .frame(width: 610, height: 560)
-        .background(Ink.paper)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(Ink.paper).tint(Ink.accent)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { loginStatus = SMAppService.mainApp.status }
         }
@@ -90,8 +114,8 @@ struct PreferencesView: View {
             if model.shouldShowWidget {
                 Button("Move to top right · ⇧⌘K") { model.showWidgetHere() }
             }
-            goal("Active time", model.preferences.activeGoal, \.activeGoalMinutes)
-            goal("Focus", model.preferences.focusGoal, \.focusGoalMinutes)
+            goal("Active time goal", model.preferences.activeGoal, \.activeGoalMinutes)
+            goal("Focus goal", model.preferences.focusGoal, \.focusGoalMinutes)
         }
         Section("Activity") {
             Picker("Pause after inactivity", selection: pref(\.idleMinutes)) {
@@ -105,23 +129,24 @@ struct PreferencesView: View {
                     Text(metric.label).tag(metric)
                 }
             }
-            Text("Click the time or icon in the menu bar for today's stats, or press ⇧⌘J in Tracker. During a session the timer replaces the value. Quitting stops tracking.")
-                .font(.callout).foregroundStyle(.secondary)
+            note("Click the time or icon in the menu bar for today's stats, or press ⇧⌘J in Tracker. During a session the timer replaces the value. Quitting stops tracking.")
         }
         Section("Timer") {
-            Stepper("Focus · \(model.preferences.focusMinutes) min", value: pref(\.focusMinutes), in: 1...120)
-            Stepper("Break · \(model.preferences.breakMinutes) min", value: pref(\.breakMinutes), in: 1...60)
-            Text("Tracking pauses during breaks. Allow notifications to get an alert when the timer ends.")
-                .font(.callout).foregroundStyle(.secondary)
+            stepper("Focus", "\(model.preferences.focusMinutes) min", pref(\.focusMinutes), in: 1...120)
+            stepper("Break", "\(model.preferences.breakMinutes) min", pref(\.breakMinutes), in: 1...60)
+            note("Tracking pauses during breaks. Allow notifications to get an alert when the timer ends.")
         }
         Section("Projects") {
             HStack {
-                TextField("New project", text: $project)
+                TextField("New project", text: $project, prompt: Text("Name"))
                 Button("Add") { _ = model.addProject(project); project = "" }
                     .disabled(cleanProject.isEmpty)
             }
             ForEach(model.preferences.projects, id: \.self) { name in
-                Label(name, systemImage: "folder")
+                HStack(spacing: 9) {
+                    ProjectSwatch(name: name, model: model)
+                    Text(name)
+                }
             }
         }
     }
@@ -129,9 +154,22 @@ struct PreferencesView: View {
     private var cleanProject: String { project.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func goal(_ label: String, _ minutes: Int, _ key: WritableKeyPath<Preferences,Int?>) -> some View {
-        Stepper("\(label) · \(Fmt.duration(Double(minutes) * 60))", value: Binding(
+        stepper(label, Fmt.goal(minutes), Binding(
             get: { minutes }, set: { value in model.update { $0[keyPath: key] = value } }
         ), in: 15...1440, step: 15)
+    }
+
+    private func stepper(_ title: String, _ value: String, _ binding: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1) -> some View {
+        LabeledContent(title) {
+            HStack(spacing: 8) {
+                Text(value).monospacedDigit().foregroundStyle(Ink.primary)
+                Stepper(title, value: binding, in: range, step: step).labelsHidden().accessibilityValue(value)
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var rules: some View {
@@ -139,11 +177,11 @@ struct PreferencesView: View {
             Picker("Match", selection: $field) {
                 ForEach(Rule.Field.allCases, id: \.self) { Text($0.label).tag($0) }
             }
-            TextField(field.example, text: $pattern)
+            TextField(field.label, text: $pattern, prompt: Text(field.example))
             Toggle("Exclude from tracking", isOn: $exclude)
             if !exclude {
                 HStack {
-                    TextField("Existing or new project", text: $project)
+                    TextField("Project", text: $project, prompt: Text("Existing or new"))
                     if !model.preferences.projects.isEmpty {
                         Menu("Choose") {
                             ForEach(model.preferences.projects, id: \.self) { p in
@@ -170,12 +208,12 @@ struct PreferencesView: View {
             Text("Exclusions take priority, followed by window titles, domains and apps. Rules apply to future activity. Domains include their subdomains.")
         }
         Section("Saved rules") {
-            if model.preferences.rules.isEmpty { Text("No rules").foregroundStyle(.secondary) }
+            if model.preferences.rules.isEmpty { note("Rules sort future activity into projects, or keep it out of your history.") }
             ForEach(model.preferences.rules) { rule in
                 HStack {
                     VStack(alignment: .leading) {
                         Text(rule.pattern).fontWeight(.medium)
-                        Text(rule.field.label).foregroundStyle(.secondary).font(.caption)
+                        note(rule.field.label)
                     }
                     Spacer()
                     Text(rule.exclude ? "Excluded" : rule.project)
@@ -189,16 +227,14 @@ struct PreferencesView: View {
 
     @ViewBuilder private var privacy: some View {
         Section {
-            Text("Tracker keeps the active hostname and, if enabled, the Linear issue ID. Chrome and Brave skip private windows. Safari, Arc and Firefox can include private browsing.")
-                .foregroundStyle(.secondary).font(.callout)
+            note("Tracker keeps the active hostname and, if enabled, the Linear issue ID. Chrome and Brave skip private windows. Safari, Arc and Firefox can include private browsing.")
             ForEach(Browser.allCases, id: \.self) { browser in
                 Toggle(browser.name, isOn: Binding(get: { model.preferences.domainsEnabled(for: browser) }, set: { enabled in
                     if enabled && browser == .firefox { Capture.requestAccessibility() }
                     model.update { $0.setDomains(enabled, for: browser) }
                 }))
             }
-            Text("Firefox requires Accessibility and available page metadata. Other browsers use Automation.")
-                .font(.callout).foregroundStyle(.secondary)
+            note("Firefox requires Accessibility and available page metadata. Other browsers use Automation.")
         } header: { Text("Website tracking") }
         Section("Apple Intelligence") {
             let enabled = model.preferences.classifyDomains == true
@@ -206,11 +242,9 @@ struct PreferencesView: View {
                 get: { model.preferences.classifyDomains == true },
                 set: { value in model.update { $0.classifyDomains = value } }
             )).disabled(!enabled && !LocalIntelligence.available)
-            Text("Only the hostname is analyzed on this Mac. Check or correct predictions for visited sites in the activity log. Turning this off clears AI predictions.")
-                .font(.callout).foregroundStyle(.secondary)
+            note("Only the hostname is analyzed on this Mac. To check or correct a prediction, right-click the site in Activity. Turning this off clears AI predictions.")
             if !LocalIntelligence.available {
-                Text("The on-device model requires macOS 26 and Apple Intelligence.")
-                    .font(.callout).foregroundStyle(.secondary)
+                note("The on-device model requires macOS 26 and Apple Intelligence.")
             } else if enabled {
                 if model.classificationTask != nil {
                     Text("Classifying…").foregroundStyle(.secondary)
@@ -218,8 +252,7 @@ struct PreferencesView: View {
                     Button("Retry failed classifications") { model.retryClassification() }
                 } else {
                     let count = model.inferred.values.filter { $0 != .other }.count
-                    Text("Classified by AI · \(count)     Uncategorized · \(model.inferred.count - count)")
-                        .font(.callout).foregroundStyle(.secondary)
+                    note("Classified by AI · \(count)     Uncategorized · \(model.inferred.count - count)")
                 }
             }
         }
@@ -228,8 +261,7 @@ struct PreferencesView: View {
                 .onChange(of: model.preferences.titleRules) { _, enabled in
                     if enabled { Capture.requestAccessibility() }
                 }
-            Text("Title rules require Accessibility. Titles are discarded after matching rules and optional Linear IDs. For browsers, enable website tracking too.")
-                .foregroundStyle(.secondary).font(.callout)
+            note("Title rules require Accessibility. Titles are discarded after matching rules and optional Linear IDs. For browsers, enable website tracking too.")
         } header: { Text("Optional sources") }
         Section("Local storage") {
             Text("App names and IDs, times, projects and optional site and issue identifiers stay on this Mac until you delete them.")
@@ -243,8 +275,7 @@ struct PreferencesView: View {
     @ViewBuilder private var connections: some View {
         Section("Google Calendar") {
             let source = model.meetingCalendar
-            Text("Add your Google account to Calendar on this Mac, then select a calendar. Tracker reads meeting times without saving titles or editing events.")
-                .font(.callout).foregroundStyle(.secondary)
+            note("Add your Google account to Calendar on this Mac, then select a calendar. Tracker reads meeting times without saving titles or editing events.")
             if source.authorized {
                 Picker("Calendar", selection: pref(\.meetingCalendarID)) {
                     Text("Off").tag(String?.none)
@@ -264,22 +295,20 @@ struct PreferencesView: View {
                     Button("Disconnect") { model.update { $0.meetingCalendarID = nil } }
                 }
             }
-            if let message = source.message { Text(message).font(.callout).foregroundStyle(.secondary) }
+            if let message = source.message { note(message) }
         }.onAppear { if !model.sample { model.meetingCalendar.loadOptions() } }
         Section("Linear") {
             Toggle("Track issue IDs", isOn: Binding(get: { model.preferences.linearEnabled == true },
                 set: { value in model.update { $0.linearEnabled = value } }))
-            Text("Recognize issue IDs on linear.app in tracked browsers. View time by issue in Insights. Full URLs and issue titles are never saved.")
-                .font(.callout).foregroundStyle(.secondary)
+            note("Recognize issue IDs on linear.app in tracked browsers. View time by issue in Insights. Full URLs and issue titles are never saved.")
             if model.preferences.linearEnabled == true {
                 HStack {
-                    TextField("Optional team key, e.g. ENG", text: $team)
+                    TextField("Team key", text: $team, prompt: Text("Optional, e.g. ENG"))
                     Button("Apply") { model.update { $0.linearTeam = team.uppercased() } }
                         .disabled(team.uppercased() == (model.preferences.linearTeam ?? "") ||
                                   (!team.isEmpty && team.range(of: "^[A-Za-z][A-Za-z0-9]{0,15}$", options: .regularExpression) == nil))
                 }.onAppear { team = model.preferences.linearTeam ?? "" }
-                Text("A team key also matches IDs in GitHub branch paths and, with window title matching on, in Linear and developer tools.")
-                    .font(.callout).foregroundStyle(.secondary)
+                note("A team key also matches IDs in GitHub branch paths and, with window title matching on, in Linear and developer tools.")
                 Button("Website and title permissions") { page = 2 }.buttonStyle(.link)
             }
         }
@@ -307,20 +336,18 @@ struct PreferencesView: View {
                 Text("On a schedule").tag(2)
             }
             if let schedule = model.preferences.schedule {
-                HStack {
+                HStack(spacing: 6) {
                     ForEach([2,3,4,5,6,7,1], id: \.self) { day in
-                        Toggle(isOn: Binding(
-                            get: { schedule.weekdays.contains(day) },
-                            set: { checked in
-                                model.update {
-                                    if checked { $0.schedule?.weekdays.insert(day) }
-                                    else { $0.schedule?.weekdays.remove(day) }
-                                }
-                            })) {
-                                Text(["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][day-1])
-                                    .fontWeight(schedule.weekdays.contains(day) ? .bold : .regular)
-                                    .foregroundStyle(schedule.weekdays.contains(day) ? Ink.accent : Ink.secondary)
-                            }.toggleStyle(.button)
+                        let name = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][day-1]
+                        let chosen = schedule.weekdays.contains(day)
+                        Button {
+                            model.update {
+                                if chosen { $0.schedule?.weekdays.remove(day) }
+                                else { $0.schedule?.weekdays.insert(day) }
+                            }
+                        } label: { Text(name.prefix(3)).frame(maxWidth: .infinity) }
+                            .buttonStyle(TrackerButton(filled: chosen)).accessibilityLabel(name)
+                            .accessibilityAddTraits(chosen ? .isSelected : [])
                     }
                 }
                 HStack {
@@ -330,8 +357,7 @@ struct PreferencesView: View {
                 if schedule.weekdays.isEmpty || schedule.startMinute == schedule.endMinute {
                     Text("Choose a weekday and two different times to enable tracking.").foregroundStyle(.orange)
                 } else {
-                    Text("Times are local. A manual pause lasts until the next shift. An earlier end time means the shift ends the next day.")
-                        .font(.callout).foregroundStyle(.secondary)
+                    note("Times are local. A manual pause lasts until the next shift. An earlier end time means the shift ends the next day.")
                 }
             }
         }
@@ -339,14 +365,13 @@ struct PreferencesView: View {
             Toggle("Cover distracting sites during focus", isOn: Binding(get: { model.preferences.shieldEnabled == true },
                 set: { value in model.update { $0.shieldEnabled = value } }))
             if model.preferences.shieldEnabled == true {
-                Text("During a focus timer, cover social media, entertainment and the domains below in tracked browsers. Switch tabs or allow a site for five minutes. Audio and network access continue.")
-                    .font(.callout).foregroundStyle(.secondary)
+                note("During a focus timer, cover social media, entertainment and the domains below in tracked browsers. Switch tabs or allow a site for five minutes. Audio and network access continue.")
                 if !Browser.allCases.contains(where: model.preferences.domainsEnabled) {
                     Button("Enable website tracking in Privacy") { page = 2 }.buttonStyle(.link)
                 }
                 let hosts = model.preferences.shieldDomains ?? []
                 HStack {
-                    TextField("Additional domain, e.g. example.com", text: $domain)
+                    TextField("Additional domain", text: $domain, prompt: Text("example.com"))
                     Button("Add") {
                         guard let host = FocusPolicy.hostname(domain) else { return }
                         model.update { $0.shieldDomains = hosts.union([host]) }
@@ -377,11 +402,11 @@ struct PreferencesView: View {
             if model.preferences.reminders == true {
                 let rest = model.preferences.restAfterMinutes ?? 45
                 let distraction = model.preferences.distractionMinutes ?? 2
-                Stepper("Break after \(rest) minutes of focus", value: Binding(get: { rest },
+                stepper("Suggest a break after focusing for", "\(rest) min", Binding(get: { rest },
                     set: { minutes in model.update { $0.restAfterMinutes = minutes } }), in: 15...120, step: 5)
-                Stepper("Refocus after \(distraction) minutes of distraction", value: Binding(get: { distraction },
+                stepper("Suggest refocusing after a distraction of", "\(distraction) min", Binding(get: { distraction },
                     set: { minutes in model.update { $0.distractionMinutes = minutes } }), in: 1...30)
-                if let notificationNote { Text(notificationNote).font(.callout).foregroundStyle(.secondary) }
+                if let notificationNote { note(notificationNote) }
             }
         }
     }
