@@ -53,4 +53,6 @@ readme = (root / "README.md").read_text()
 command = next(chunk for chunk in page.text if "git clone --depth" in chunk)
 assert f"--branch v{version} " in command and command in readme
 assert dmg in readme
+assert download + "SHA256SUMS.txt" in readme
+assert f"{release}/tag/v{version}" in readme
 print(f"Checked {len(page.links)} links and assets for Tracker {version}.")

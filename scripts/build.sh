@@ -19,7 +19,7 @@ if [[ -n "${TRACKER_SIGNING_IDENTITY:-}" ]]; then
     codesign --force --options runtime --timestamp --entitlements Support/Tracker.entitlements \
         --sign "$TRACKER_SIGNING_IDENTITY" "$app"
 else
-    codesign --force --sign - "$app"
+    codesign --force --entitlements Support/Tracker.entitlements --sign - "$app"
 fi
 codesign --verify --deep --strict "$app"
 echo "$app"

@@ -162,6 +162,8 @@ public final class History {
         try transaction {
             try execute("DELETE FROM blocks")
             try execute("DELETE FROM inferred_domains")
+            // Only an explicit Clear History removes totals from experimental builds.
+            try execute("DROP TABLE IF EXISTS attention")
         }
         tail = nil
     }

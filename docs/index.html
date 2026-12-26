@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Track time across Mac apps and websites, review your day and set focus goals. Free, open-source time tracking for macOS with local storage and no account.">
+  <meta name="description" content="Track time across apps and websites, review your day and set focus goals. Free, open-source time tracking for Mac. No camera, microphone or account required.">
   <meta name="theme-color" content="#f7f8f3">
   <meta property="og:title" content="Tracker — Private time tracking for Mac">
   <meta property="og:description" content="See where your workday goes. An open-source Mac app with a live menu bar, daily timeline and focus insights.">
@@ -36,11 +36,11 @@
     <section class="hero" aria-labelledby="headline">
       <div class="horizon" aria-hidden="true"><canvas></canvas></div>
       <div class="intro">
-        <a class="release" href="https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.0"><span></span>Tracker 0.8.0 &nbsp;·&nbsp; Free &amp; open source <span aria-hidden="true">›</span></a>
+        <a class="release" href="https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.1"><span></span>Tracker 0.8.1 &nbsp;·&nbsp; Free &amp; open source <span aria-hidden="true">›</span></a>
         <h1 id="headline">Your day, <em>in focus.</em></h1>
-        <p>See where your time goes across apps and websites.<br> Automatic time tracking that keeps your history on your Mac.</p>
+        <p>See where your time goes across apps and websites.<br> Your history stays on your Mac. No camera or microphone.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.0/Tracker-0.8.0-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download for Mac</a>
+          <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/Tracker-0.8.1-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download for Mac</a>
           <a class="secondary" href="#install">Installation guide <span aria-hidden="true">↓</span></a>
         </div>
         <p class="requirements">Apple silicon · macOS 14+ · <a href="#install">Preview without Apple notarization</a></p>
@@ -84,32 +84,32 @@
     </section>
     <section id="install" class="install section">
       <div class="wrap">
-        <p class="eyebrow">Install Tracker 0.8.0</p>
+        <p class="eyebrow">Install Tracker 0.8.1</p>
         <h2>Get started on your Mac.</h2>
-        <p class="note"><strong>Preview build.</strong> This disk image is locally signed and has not been notarized by Apple. Gatekeeper may block it. You can build from source below or wait for a notarized release.</p>
+        <p class="note"><strong>Preview build.</strong> The app is locally signed and has not been notarized by Apple. Gatekeeper may block it. You can build from source below or wait for a notarized release.</p>
         <div class="options">
           <article>
             <h3>Download the disk image</h3>
             <p>Apple silicon · macOS 14 or later</p>
             <ol>
               <li>Quit any running copy of Tracker.</li>
-              <li>Open the DMG and drag Tracker to Applications.</li>
-              <li>Eject the disk. Open Tracker from Applications and choose <strong>Start tracking</strong> or <strong>Explore demo</strong>.</li>
+              <li>Open the DMG and drag Tracker to Applications. If you’re updating, replace your existing copy to keep one app installed.</li>
+              <li>Eject the disk and open Tracker. Start tracking or try the demo with sample data.</li>
             </ol>
             <div class="install-links">
-              <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.0/Tracker-0.8.0-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download DMG</a>
-              <a href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.0/SHA256SUMS.txt">SHA-256</a>
+              <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/Tracker-0.8.1-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download DMG</a>
+              <a href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/SHA256SUMS.txt">SHA-256</a>
             </div>
           </article>
           <article id="source">
             <h3>Build from source</h3>
             <p>macOS 14+ · Xcode with Swift 5.10 or later</p>
             <p>Quit Tracker. Run these commands in Terminal to build the tagged release and install it in your own Applications folder. Open Tracker from there.</p>
-            <pre><code id="command">git clone --depth 1 --branch v0.8.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.0 &amp;&amp;
-cd Tracker-0.8.0 &amp;&amp; ./scripts/install.sh</code></pre>
+            <pre><code id="command">git clone --depth 1 --branch v0.8.1 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.1 &amp;&amp;
+cd Tracker-0.8.1 &amp;&amp; ./scripts/install.sh</code></pre>
             <div class="install-links">
               <button id="copy" type="button" hidden>Copy commands</button>
-              <a href="https://github.com/BackPackerDz/Tracker/blob/v0.8.0/scripts/install.sh">Read the script</a>
+              <a href="https://github.com/BackPackerDz/Tracker/blob/v0.8.1/scripts/install.sh">Read the script</a>
             </div>
             <span id="copied" role="status"></span>
           </article>
@@ -120,6 +120,7 @@ cd Tracker-0.8.0 &amp;&amp; ./scripts/install.sh</code></pre>
       <div><p class="eyebrow">FAQ</p><h2>Before you start.</h2></div>
       <div>
         <details><summary>Is Tracker free?</summary><p>Yes. Tracker is open source under the MIT license. You can use it without a subscription or account.</p></details>
+        <details><summary>How does Tracker measure focus without a camera?</summary><p>Tracker estimates focus from time spent in apps and websites you classify as focused work. Uninterrupted stretches of 15 minutes or more count as deep work. You can adjust categories in Activity. Tracker never accesses your camera or microphone.</p></details>
         <details><summary>What does Tracker record?</summary><p>App names and identifiers, time intervals and projects. It pauses when you are idle. Optional website tracking saves hostnames. Optional Linear matching saves issue IDs. Tracker takes no screenshots and records no keystrokes. <a href="https://github.com/BackPackerDz/Tracker#privacy">Read the privacy details</a>.</p></details>
         <details><summary>Do I need Apple Intelligence?</summary><p>No. Timelines, focus scores, goals, rules and basic summaries work on macOS 14 and later. On compatible Macs with macOS 26 and Apple Intelligence enabled, you can classify unknown sites and request an on-device summary.</p></details>
         <details><summary>How does Tracker categorize websites?</summary><p>Your corrections come first. Built-in rules distinguish services such as Google Calendar (Planning) and Google AI Studio (Development). If you enable Apple Intelligence, it uses only the hostname to classify unfamiliar sites on your Mac. To change a category, right-click the app or site in the Activity view.</p></details>

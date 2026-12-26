@@ -78,6 +78,39 @@ final class TrackerTests: XCTestCase {
         XCTAssertEqual(Classification.classify(Activity(app: "Chrome", domain: "notexample.org"), rules: rules)?.project, "Work")
     }
 
+    func testLegacyTotalsSurviveUpgradeUntilExplicitHistoryClear() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(file.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        XCTAssertEqual(sqlite3_exec(db, """
+            CREATE TABLE attention(minute REAL, state TEXT, milliseconds INTEGER, PRIMARY KEY(minute,state));
+            INSERT INTO attention VALUES(42,'aligned',5000);
+            """, nil, nil, nil), SQLITE_OK)
+        do {
+            let old = try History(path: file.path)
+            try old.append(Block(start: t, end: t+5, activity: editor))
+            try old.save(["Atlas"])
+        }
+        let history = try History(path: file.path)
+        let range = DateInterval(start: t, duration: 60)
+        XCTAssertEqual(Summary(try history.blocks(in: range)).active, 5)
+        func count(_ query: String) throws -> Int32 {
+            var statement: OpaquePointer?
+            XCTAssertEqual(sqlite3_prepare_v2(db, query, -1, &statement, nil), SQLITE_OK)
+            let row = try XCTUnwrap(statement)
+            defer { sqlite3_finalize(row) }
+            XCTAssertEqual(sqlite3_step(row), SQLITE_ROW)
+            return sqlite3_column_int(row, 0)
+        }
+        XCTAssertEqual(try count("SELECT COUNT(*) FROM attention WHERE milliseconds=5000"), 1)
+        try history.clear()
+        XCTAssertEqual(try count("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='attention'"), 0)
+        XCTAssertTrue(try history.blocks(in: range).isEmpty)
+        XCTAssertEqual(try history.load([String].self), ["Atlas"])
+    }
+
     func testHistoryCoalescesAndCorrectionsRemainIsolated() throws {
         let history = try History(path: ":memory:")
         let interval = DateInterval(start: t, duration: 90)

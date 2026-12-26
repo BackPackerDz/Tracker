@@ -3,9 +3,9 @@
 [![macOS tests](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml/badge.svg)](https://github.com/BackPackerDz/Tracker/actions/workflows/macos.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Tracker shows where your time went. It follows the active app, turns each day into readable sessions on a timeline, and lets you assign them to projects. See when you had uninterrupted time, compare your week with the last one and get a summary on your Mac. No account or server is required.
+Tracker turns time spent in Mac apps and websites into a timeline you can assign to projects. See when you had uninterrupted time, compare weeks and review your day from the menu bar. Your history stays on your Mac. Tracker works without an account, camera or microphone.
 
-**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.8.0 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.0/Tracker-0.8.0-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.0) · [Build from source](#build-from-source)
+**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.8.1 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/Tracker-0.8.1-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.1) · [Build from source](#build-from-source)
 
 **Preview build.** The DMG contains a locally signed app without Apple notarization. Gatekeeper may block it. You can [build the app locally](#build-from-source) or wait for a notarized release.
 
@@ -15,11 +15,16 @@ Tracker shows where your time went. It follows the active app, turns each day in
 
 ## Install on your Mac
 
-The disk image requires an Apple silicon Mac running macOS 14 or later.
+The disk image requires an Apple silicon Mac running macOS 14 or later. To verify your download, save [SHA256SUMS.txt](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/SHA256SUMS.txt) beside the DMG and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 1. Quit any running copy of Tracker from its menu bar panel.
-2. Open the downloaded DMG and drag **Tracker** to **Applications**.
-3. Eject the disk and launch Tracker from Applications. Keep one installed copy. Your existing history stays in Application Support.
+2. Open the downloaded DMG and drag **Tracker** to **Applications**. If you're upgrading, replace your existing copy in its original folder.
+3. Eject the disk and launch Tracker. Your history, projects and settings stay on your Mac.
+
+### What's new in 0.8.1
+
+- Locally signed builds now include the Apple Events entitlement for optional browser tracking. Choose which browsers to enable in **Settings → Privacy**.
+- **Clear history** also clears any legacy attention totals from experimental builds. Installing the update preserves your existing data.
 
 ## Get started
 
@@ -103,7 +108,7 @@ The week view lines up your days on one time scale. Each row shows the focus wav
 
 ## Privacy
 
-- **Default capture** records app names, bundle identifiers, times, and projects. Tracker takes no screenshots and records no keystrokes. It pauses after five minutes of inactivity by default. The time before that threshold counts as active.
+- **Default capture** records app names, bundle identifiers, times and projects. Tracker never accesses your camera or microphone. It takes no screenshots and records no keystrokes. It pauses after five minutes of inactivity by default. The time before that threshold counts as active.
 - **Website tracking** is off by default and enabled per browser under **Privacy**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Tracker keeps the hostname and, if enabled, the Linear issue ID. Missing permissions or unavailable page metadata can leave gaps.
 - **Private browsing** requires care. With domains enabled, Chrome and Brave skip non-normal windows. Safari, Firefox and Arc may include private sites. Leave domains off to record only the browser app or exclude that browser entirely.
 - **Window title rules** require Accessibility. Matching happens in memory. Tracker saves your keywords and discards window titles. The five supported browsers also require domain tracking for title rules.
@@ -116,8 +121,8 @@ Times are estimates. Tracker checks for app switches and samples the foreground 
 Use Xcode with Swift 5.10 or later. Build with Xcode 26 or later for on-device AI support. The Swift package has no external dependencies. Quit Tracker before installing. These commands install the tagged version into your own Applications folder without administrator access.
 
 ```sh
-git clone --depth 1 --branch v0.8.0 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.0 &&
-cd Tracker-0.8.0 && ./scripts/install.sh
+git clone --depth 1 --branch v0.8.1 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.1 &&
+cd Tracker-0.8.1 && ./scripts/install.sh
 ```
 
 Open `~/Applications/Tracker.app`. To build without installing, run `./scripts/build.sh` and open `build/Tracker.app`. Both paths build for the current Mac and sign locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications, login items and optional browser access. See the [release guide](Support/RELEASING.md) for disk images and notarization.
