@@ -13,7 +13,15 @@ struct TodayPanel: View {
             if model.showingDemo {
                 Text("Exit the demo to see your day.").foregroundStyle(Ink.secondary)
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            } else { today.padding(18) }
+            } else {
+                if let message = model.failure ?? model.storageWarning ?? model.warning {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 12)).foregroundStyle(Ink.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18).padding(.top, 12)
+                }
+                today.padding(18)
+            }
             Ink.line.frame(height: 1)
             footer.padding(.horizontal, 8).frame(height: 44)
         }

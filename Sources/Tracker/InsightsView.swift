@@ -74,8 +74,8 @@ struct InsightsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 ScoreSummary(report: report, period: model.period)
-                    // A generated text belongs to one period.
-                    .id("\(model.period.rawValue) \(model.range.start)")
+                    // Discard stale generated text when the facts sent to the model change.
+                    .id("\(model.range.start) \(LocalSummary(report: report, period: model.period).facts)")
                 figures(report, Productivity(baseline, categories: categories))
                 ActivityChart(model: model, categories: categories)
                 HStack(alignment: .top, spacing: 34) {

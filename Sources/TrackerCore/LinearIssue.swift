@@ -13,7 +13,13 @@ public enum LinearIssue {
             return candidate
         }
         guard !team.isEmpty, host == "github.com", parts.count >= 4, ["tree","blob"].contains(parts[2]) else { return nil }
-        return firstID(in: parts.dropFirst(3).prefix(2).joined(separator: "/"), team: team)
+        // The final component of a blob is a file. A default branch followed
+        // by a ticket-looking folder or filename is not a ticket branch.
+        let ref = parts[3]
+        guard !["main", "master", "trunk", "develop"].contains(ref.lowercased()) else { return nil }
+        guard parts[2] != "blob" || parts.count > 4 else { return nil }
+        let branch = parts.dropFirst(3).dropLast(parts[2] == "blob" ? 1 : 0)
+        return firstID(in: branch.prefix(2).joined(separator: "/"), team: team)
     }
 
     public static func firstID(in text: String, team: String = "") -> String? {

@@ -7,10 +7,16 @@ enum Session: String {
     case focus = "Focus", rest = "Break"
 }
 
+private enum StorageError: LocalizedError {
+    case queueFull
+    var errorDescription: String? { "History is still busy. Tracking paused to limit unsaved activity." }
+}
+
 @MainActor @Observable
 final class TrackerModel: NSObject {
     private let capture = Capture()
     private let activitySource: ((Preferences) -> Activity?)?
+    private let idleSource: () -> TimeInterval
     let meetingCalendar = MeetingCalendar()
     @ObservationIgnored private lazy var shield = FocusShield(model: self)
     @ObservationIgnored private var focusPolicy = FocusPolicy()
@@ -19,6 +25,7 @@ final class TrackerModel: NSObject {
     private var recorder = Recorder()
     @ObservationIgnored private var captureRevision: UInt = 0
     private var history: History?
+    private(set) var storageInitialized = false
     private let classifier: DomainClassifier
     private(set) var classificationTask: Task<Void, Never>?
     @ObservationIgnored private var pendingDomains = Set<String>()
@@ -27,6 +34,10 @@ final class TrackerModel: NSObject {
     private(set) var inferred: [String: ActivityCategory] = [:]
     private(set) var categories: [String: ActivityCategory] = [:]
     private var timer: Timer?
+    @ObservationIgnored private var trackingActivity: NSObjectProtocol?
+    @ObservationIgnored private var pendingWrites: [Block] = []
+    @ObservationIgnored private var waitingForInputSince: Date?
+    private(set) var storageWarning: String?
     private var suspended = Set<String>()
     private var followingToday = true
     private var scheduleState = ScheduleState()
@@ -84,8 +95,9 @@ final class TrackerModel: NSObject {
     }
 
     init(sample: Bool = false, store: History? = nil, classifier: DomainClassifier = DomainClassifier(),
-         activitySource: ((Preferences) -> Activity?)? = nil) {
+         idleSource: (() -> TimeInterval)? = nil, activitySource: ((Preferences) -> Activity?)? = nil) {
         self.activitySource = activitySource
+        self.idleSource = idleSource ?? { activitySource == nil ? Capture.idle : 0 }
         self.classifier = classifier
         self.sample = sample
         super.init()
@@ -103,6 +115,7 @@ final class TrackerModel: NSObject {
                     history = try History(path: file.path)
                 }
                 preferences = try history?.load(Preferences.self) ?? Preferences()
+                preferences.normalizeDomainRules()
                 if preferences.classifyDomains == true {
                     for (host, prediction) in try history?.cachedPredictions() ?? [:] {
                         guard ActivityCategory.knownDomain(host) == nil else { continue }
@@ -116,6 +129,7 @@ final class TrackerModel: NSObject {
                 byProject = !preferences.projects.isEmpty
                 installObservers()
             }
+            storageInitialized = true
             refresh()
             classifyVisibleDomains()
             if !sample {
@@ -243,6 +257,7 @@ final class TrackerModel: NSObject {
 
     func toggleTracking() {
         guard !sample, ready else { return }
+        waitingForInputSince = nil
         if enabled {
             finishInterval()
             enabled = false
@@ -259,6 +274,7 @@ final class TrackerModel: NSObject {
         if running { finishInterval() }
         var copy = preferences
         edit(&copy)
+        copy.normalizeDomainRules()
         do {
             let changedAI = copy.classifyDomains != preferences.classifyDomains
             let changedCategories = preferences.categories != copy.categories
@@ -324,6 +340,8 @@ final class TrackerModel: NSObject {
 
     func clear() {
         cancelSession(resumeTracking: false)
+        pendingWrites.removeAll()
+        storageWarning = nil
         forgetInferences()
         enabled = false
         previousRange = nil
@@ -340,6 +358,7 @@ final class TrackerModel: NSObject {
     func startSession(_ kind: Session, issueID: String? = nil) {
         guard !sample else { return }
         cancelSession(resumeTracking: false)
+        waitingForInputSince = nil
         if kind == .rest { finishInterval(); resetReminders() }
         session = kind
         if kind == .focus, preferences.linearEnabled == true { focusIssueID = issueID }
@@ -388,6 +407,18 @@ final class TrackerModel: NSObject {
         updateTimer()
     }
 
+    func retryStorage() {
+        guard storageInitialized, let history else { return }
+        do {
+            _ = try history.hasActivity()
+            failure = nil
+            flushWrites()
+            previousRange = nil
+            refresh()
+            updateTimer()
+        } catch { fail(error) }
+    }
+
     private var previousRange: DateInterval?
     private func refresh() {
         do {
@@ -426,9 +457,22 @@ final class TrackerModel: NSObject {
         else { refresh() }
     }
 
+    private func updateActivity() {
+        let active = running && !idle && !sample && activitySource == nil
+        if active && trackingActivity == nil {
+            trackingActivity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                                      reason: "Track foreground activity")
+        } else if !active, let trackingActivity {
+            ProcessInfo.processInfo.endActivity(trackingActivity)
+            self.trackingActivity = nil
+        }
+    }
+
     private func updateTimer() {
-        let interval = session != nil ? 1.0 : (enabled ? 3.0 : 10.0)
-        if !enabled && session == nil && (preferences.schedule == nil || !ready || sample) {
+        updateActivity()
+        let retrying = ready && (!pendingWrites.isEmpty || storageWarning != nil)
+        let interval = session != nil ? 1.0 : (enabled || retrying ? 3.0 : 10.0)
+        if !enabled && !retrying && session == nil && (preferences.schedule == nil || !ready || sample) {
             timer?.invalidate()
             timer = nil
             return
@@ -441,15 +485,17 @@ final class TrackerModel: NSObject {
         timer = t
     }
 
-    @objc private func heartbeat() {
+    @objc func heartbeat() {
+        if ready && (!pendingWrites.isEmpty || storageWarning != nil) { flushWrites() }
         if let deadline {
             remaining = max(0, Int(ceil(deadline.timeIntervalSinceNow)))
             if remaining == 0 {
+                if session == .rest { waitingForInputSince = deadline }
                 finished = session
                 session = nil
                 resetFocus()
                 self.deadline = nil
-                if NSApp.isActive { NSSound.beep() }
+                if NSApp?.isActive == true { NSSound.beep() }
                 updateTimer()
             }
         }
@@ -474,12 +520,14 @@ final class TrackerModel: NSObject {
         // before the original read returns. Only its latest result is current.
         captureRevision &+= 1
         let revision = captureRevision
-        let idleFor = activitySource == nil ? Capture.idle : 0
+        let idleFor = idleSource()
         let threshold = Double(preferences.idleMinutes * 60)
-        idle = idleFor >= threshold
+        if let end = waitingForInputSince, now - idleFor >= end { waitingForInputSince = nil }
+        idle = waitingForInputSince != nil || idleFor >= threshold
+        updateActivity()
         var value = idle ? nil : (activitySource ?? capture.read)(preferences)
         guard revision == captureRevision, running else { return }
-        warning = idle ? nil : capture.warning
+        warning = capture.warning
         if let activity = value, session == .focus, preferences.shieldEnabled == true,
            focusPolicy.shouldCover(activity, at: now, domains: preferences.shieldDomains ?? [], overrides: categories),
            shield.cover(activity) {
@@ -540,22 +588,71 @@ final class TrackerModel: NSObject {
     }
 
     private func commit(_ interval: Block) {
+        guard pendingWrites.count < 300 else {
+            fail(StorageError.queueFull)
+            return
+        }
+        pendingWrites.append(interval)
+        if pendingWrites.count == 1 { flushWrites() }
+    }
+
+    /// Retain a bounded backlog across a short SQLite lock, even on manual pause.
+    private func flushWrites() {
+        guard let history else { return }
         do {
-            try history?.append(interval)
-            considerDomain(interval.activity)
-            hasHistory = true
-            if let previousRange, interval.end > previousRange.start, interval.start < previousRange.end {
-                previousBlocks = try history?.blocks(in: previousRange) ?? []
+            while let interval = pendingWrites.first {
+                let row = try history.append(interval)
+                pendingWrites.removeFirst()
+                if let row {
+                    hasHistory = true
+                    considerDomain(row.activity)
+                    try updateReports(row)
+                } else {
+                    previousRange = nil
+                    refresh()
+                }
             }
-            if interval.end >= range.start, interval.start < range.end { refresh() }
-            else if interval.end > todayRange.start, interval.start < todayRange.end { try reloadToday() }
+            if storageWarning != nil {
+                storageWarning = nil
+                previousRange = nil
+                refresh()
+                updateTimer()
+            }
+        } catch let error as HistoryError where error.isBusy {
+            storageWarning = "History is busy. Tracker will retry automatically. Keep the app open."
+            updateTimer()
         } catch { fail(error) }
+    }
+
+    /// Only the final row changes during normal recording. Re-read out-of-order
+    /// writes after a clock correction to preserve the overlap rules.
+    private func updateReports(_ row: Block) throws {
+        func merge(_ items: inout [Block], in period: DateInterval) throws {
+            guard let clipped = row.clipped(to: period) else { return }
+            if let last = items.last, last.id == clipped.id, last.start == clipped.start {
+                items[items.count - 1] = clipped
+            } else if let last = items.last, last.end > clipped.start {
+                items = try history?.blocks(in: period) ?? []
+            } else {
+                items.append(clipped)
+            }
+        }
+        if let previousRange, row.end > previousRange.start && row.start < previousRange.end {
+            try merge(&previousBlocks, in: previousRange)
+        }
+        let displayed = range
+        if row.end > displayed.start && row.start < displayed.end {
+            try merge(&blocks, in: displayed)
+        }
+        if row.end > todayRange.start && row.start < todayRange.end {
+            try merge(&todayBlocks, in: todayRange)
+        }
     }
 
     private func finishInterval(until cutoff: Date? = nil) {
         captureRevision &+= 1
         hideShield()
-        if let b = recorder.observe(nil, at: Date(), idleFor: activitySource == nil ? Capture.idle : 0,
+        if let b = recorder.observe(nil, at: Date(), idleFor: idleSource(),
                                     threshold: Double(preferences.idleMinutes * 60)) {
             let end = min(b.end, cutoff ?? scheduleState.shift?.end ?? b.end)
             if b.start < end { commit(Block(start: b.start, end: end, activity: b.activity)) }
@@ -586,12 +683,16 @@ final class TrackerModel: NSObject {
     @objc private func switched() { if running { tick() } }
     @objc private func quit() {
         if enabled { finishInterval() }
+        if !pendingWrites.isEmpty { flushWrites() }
+        enabled = false
+        updateActivity()
         cancelSession(resumeTracking: false)
     }
     @objc private func suspend(_ note: Notification) {
         if running { finishInterval() }
         resetReminders()
         suspended.insert(note.name.rawValue)
+        updateActivity()
     }
     @objc private func resume(_ note: Notification) {
         let start: Notification.Name

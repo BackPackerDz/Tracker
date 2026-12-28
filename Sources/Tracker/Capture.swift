@@ -33,6 +33,12 @@ struct Preferences: Codable {
     var restAfterMinutes: Int?
     var distractionMinutes: Int?
 
+    mutating func normalizeDomainRules() {
+        for index in rules.indices where rules[index].field == .domain {
+            if let host = Rule.domainPattern(rules[index].pattern) { rules[index].pattern = host }
+        }
+    }
+
     func domainsEnabled(for browser: Browser) -> Bool {
         browser == .chrome ? chromeDomains : (additionalBrowsers?.contains(browser) ?? false)
     }
@@ -50,6 +56,16 @@ enum Browser: String, Codable, CaseIterable {
     case brave = "com.brave.Browser", arc = "company.thebrowser.Browser"
 
     var name: String { self == .chrome ? "Google Chrome" : String(describing: self).capitalized }
+
+    /// An empty response can mean a private window. Only count local pages
+    /// when the script has positively checked that this is a normal window.
+    func trackedHost(for address: String) -> String? {
+        if let host = Classification.domain(from: address), !host.isEmpty { return host }
+        guard self == .chrome || self == .brave,
+              let scheme = URL(string: address)?.scheme?.lowercased(),
+              ["file", "chrome", "brave", "about"].contains(scheme) else { return nil }
+        return ""
+    }
 
     var script: String? {
         guard self != .firefox else { return nil }
@@ -74,7 +90,9 @@ enum Browser: String, Codable, CaseIterable {
 @MainActor
 final class Capture {
     private var scripts: [Browser: NSAppleScript] = [:]
-    private(set) var warning: String?
+    private var browserWarnings: [Browser: String] = [:]
+    private var titleWarning: String?
+    var warning: String? { titleWarning ?? Browser.allCases.compactMap { browserWarnings[$0] }.first }
 
     static func requestAccessibility() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
@@ -86,7 +104,8 @@ final class Capture {
     }
 
     func read(_ preferences: Preferences) -> Activity? {
-        warning = nil
+        browserWarnings = browserWarnings.filter { preferences.domainsEnabled(for: $0.key) }
+        if !preferences.titleRules { titleWarning = nil }
         guard let app = NSWorkspace.shared.frontmostApplication, let name = app.localizedName,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
         let bundle = app.bundleIdentifier ?? name
@@ -100,7 +119,10 @@ final class Capture {
         let team = preferences.linearTeam ?? ""
         if let browser, preferences.domainsEnabled(for: browser) {
             guard let url = activeURL(for: browser, pid: app.processIdentifier),
-                  let host = Classification.domain(from: url) else { return nil }
+                  let host = browser.trackedHost(for: url) else { return nil }
+            browserWarnings[browser] = nil
+            if host.isEmpty, preferences.titleRules,
+               rules.contains(where: { $0.field == .title && $0.exclude }) { return nil }
             activity.domain = host
             if preferences.linearEnabled == true {
                 activity.issueID = LinearIssue.fromURL(url, team: team)
@@ -111,9 +133,10 @@ final class Capture {
         if preferences.titleRules, matchIssueTitle || rules.contains(where: { $0.field == .title }),
            browser == nil || !activity.domain.isEmpty {
             if AXIsProcessTrusted() {
+                titleWarning = nil
                 title = windowTitle(pid: app.processIdentifier)
             } else {
-                warning = "Allow Tracker in Accessibility to use window title rules."
+                titleWarning = "Allow Tracker in Accessibility to use window title rules."
             }
             if title == nil && rules.contains(where: { $0.field == .title && $0.exclude }) { return nil }
             if matchIssueTitle, activity.issueID == nil, let title {
@@ -127,7 +150,7 @@ final class Capture {
     private func activeURL(for browser: Browser, pid: pid_t) -> String? {
         if browser == .firefox {
             guard AXIsProcessTrusted(), let url = firefoxURL(pid: pid) else {
-                warning = "Firefox page unavailable. Check Accessibility permissions or turn off website tracking for Firefox."
+                browserWarnings[browser] = "Firefox tracking paused. Check Accessibility or disable Firefox website tracking."
                 return nil
             }
             return url
@@ -138,7 +161,7 @@ final class Capture {
         var error: NSDictionary?
         let value = scripts[browser]?.executeAndReturnError(&error).stringValue
         guard error == nil, let value else {
-            warning = "\(browser.name) unavailable. Check Automation in System Settings."
+            browserWarnings[browser] = "\(browser.name) tracking paused. Check Automation in System Settings."
             return nil
         }
         return value

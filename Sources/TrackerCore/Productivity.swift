@@ -35,6 +35,7 @@ public enum ActivityCategory: String, CaseIterable, Codable, Sendable {
         "linkedin.com": .career, "indeed.com": .career, "jobs.lever.co": .career,
         "boards.greenhouse.io": .career, "job-boards.greenhouse.io": .career, "jobs.ashbyhq.com": .career,
         "github.com": .development, "gitlab.com": .development, "localhost": .development,
+        "developers.facebook.com": .development,
         "bitbucket.org": .development, "stackoverflow.com": .development,
         "platform.openai.com": .development, "developers.openai.com": .development,
         "platform.claude.com": .development, "code.claude.com": .development,
@@ -119,13 +120,15 @@ public struct Productivity: Sendable {
 
     public init(_ blocks: [Block], categories: CategoryIndex, calendar: Calendar = .current) {
         var run: FocusRun?
+        var midnight = Date.distantPast
         for block in blocks where block.seconds > 0 {
             let category = categories[block.activity]
             totals[category, default: 0] += block.seconds
             if category.kind == .distraction { distracted += block.seconds }
+            let sameDay = block.start < midnight
+            if !sameDay { midnight = Period.day.interval(for: block.start, calendar: calendar).end }
             if let current = run {
-                let connected = block.start.timeIntervalSince(current.end) <= Self.grace
-                    && calendar.isDate(current.start, inSameDayAs: block.start)
+                let connected = sameDay && block.start.timeIntervalSince(current.end) <= Self.grace
                 if !connected || category.kind != .focus {
                     if connected && current.seconds >= 60 { interruptions += 1 }
                     if current.seconds >= Self.threshold { sessions.append(current) }
@@ -134,9 +137,20 @@ public struct Productivity: Sendable {
             }
             if category.kind == .focus {
                 focused += block.seconds
-                if run == nil { run = FocusRun(start: block.start, end: block.end, seconds: 0) }
-                run?.end = block.end
-                run?.seconds += block.seconds
+                // A stored block can cross midnight after a time zone change.
+                var start = block.start
+                while start < block.end {
+                    let end = min(midnight, block.end)
+                    if run == nil { run = FocusRun(start: start, end: end, seconds: 0) }
+                    run?.end = end
+                    run?.seconds += end.timeIntervalSince(start)
+                    start = end
+                    if start == midnight {
+                        if let run, run.seconds >= Self.threshold { sessions.append(run) }
+                        run = nil
+                        if start < block.end { midnight = Period.day.interval(for: start, calendar: calendar).end }
+                    }
+                }
             }
         }
         if let run, run.seconds >= Self.threshold { sessions.append(run) }

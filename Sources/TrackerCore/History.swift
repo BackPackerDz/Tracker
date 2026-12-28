@@ -3,7 +3,11 @@ import SQLite3
 
 public struct HistoryError: LocalizedError {
     public let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
+    public let isBusy: Bool
+    init(_ message: String, code: Int32 = SQLITE_ERROR) {
+        errorDescription = message
+        isBusy = code == SQLITE_BUSY || code == SQLITE_LOCKED
+    }
 }
 
 /// Single-writer store. Every heartbeat commits independently so a crash can
@@ -11,6 +15,7 @@ public struct HistoryError: LocalizedError {
 public final class History {
     private let db: OpaquePointer
     private var tail: Block?
+    private var latestEnd: Date?
 
     public init(path: String) throws {
         var connection: OpaquePointer?
@@ -19,7 +24,7 @@ public final class History {
             throw HistoryError("Unable to open the database.")
         }
         db = connection
-        sqlite3_busy_timeout(db, 1500)
+        sqlite3_busy_timeout(db, 150)
         try execute("PRAGMA secure_delete=ON")
         try execute("""
             CREATE TABLE IF NOT EXISTS blocks(
@@ -48,7 +53,9 @@ public final class History {
 
     deinit { sqlite3_close(db) }
 
-    private var error: HistoryError { HistoryError(String(cString: sqlite3_errmsg(db))) }
+    private var error: HistoryError {
+        HistoryError(String(cString: sqlite3_errmsg(db)), code: sqlite3_errcode(db))
+    }
 
     private enum Param { case text(String), time(Date), id(Int64) }
 
@@ -76,25 +83,36 @@ public final class History {
         }
     }
 
-    public func append(_ incoming: Block, calendar: Calendar = .current) throws {
+    /// Returns the stored row (including any merged prefix) for an incremental view update.
+    /// A split or ignored interval needs a fresh read instead.
+    @discardableResult
+    public func append(_ incoming: Block, calendar: Calendar = .current) throws -> Block? {
         var block = incoming
-        // Appends are chronological. After reopening or a project correction
-        // the cached tail is absent, but the last committed boundary still applies.
-        if let tail {
-            block.start = max(block.start, tail.end)
-        } else {
+        if latestEnd == nil {
             try execute("SELECT end FROM blocks ORDER BY end DESC LIMIT 1") { row in
-                block.start = max(block.start, Date(timeIntervalSince1970: sqlite3_column_double(row, 0)))
+                self.latestEnd = Date(timeIntervalSince1970: sqlite3_column_double(row, 0))
             }
         }
-        guard block.seconds > 0 else { return }
+        if let latestEnd, latestEnd > block.start {
+            if latestEnd <= block.end {
+                block.start = latestEnd
+            } else {
+                // A wall-clock correction can leave rows in the future, even after
+                // relaunch. Preserve them and only trim actual overlaps.
+                try execute("SELECT end FROM blocks WHERE end>? AND start<? ORDER BY end DESC LIMIT 1",
+                            [.time(block.start), .time(block.end)]) { row in
+                    block.start = Date(timeIntervalSince1970: sqlite3_column_double(row, 0))
+                }
+            }
+        }
+        guard block.seconds > 0 else { return nil }
         if let midnight = calendar.dateInterval(of: .day, for: block.start)?.end, midnight < block.end {
             var first = block, second = block
             first.end = midnight
             second.start = midnight
             try append(first, calendar: calendar)
             try append(second, calendar: calendar)
-            return
+            return nil
         }
         if let previous = tail, previous.end == block.start, previous.activity == block.activity,
            calendar.isDate(previous.start, inSameDayAs: block.start) {
@@ -106,6 +124,8 @@ public final class History {
                         [.time(block.start), .time(block.end), .text(a.app), .text(a.bundle), .text(a.domain), .text(a.project), .text(a.issueID ?? "")])
             tail = Block(id: sqlite3_last_insert_rowid(db), start: block.start, end: block.end, activity: a)
         }
+        latestEnd = max(latestEnd ?? block.end, block.end)
+        return tail
     }
 
     public func blocks(in range: DateInterval) throws -> [Block] {
@@ -166,6 +186,7 @@ public final class History {
             try execute("DROP TABLE IF EXISTS attention")
         }
         tail = nil
+        latestEnd = nil
     }
 
     public func remember(_ category: ActivityCategory, forDomain domain: String, revision: Int) throws {

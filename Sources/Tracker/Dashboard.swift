@@ -4,8 +4,8 @@ import TrackerCore
 struct Dashboard: View {
     let model: TrackerModel
     var toggleExample: () -> Void
-    @State private var showSettings = false
-    @State private var page = 0
+    private struct SettingsPage: Identifiable { let id: Int }
+    @State private var settingsPage: SettingsPage?
 
     var body: some View {
         Group {
@@ -23,14 +23,13 @@ struct Dashboard: View {
         .foregroundStyle(Ink.primary)
         .tint(Ink.accent)
         .frame(minWidth: 910, minHeight: 640)
-        .sheet(isPresented: $showSettings) { PreferencesView(model: model, page: page) }
+        .sheet(item: $settingsPage) { page in PreferencesView(model: model, page: page.id) }
         .onReceive(NotificationCenter.default.publisher(for: .trackerSettings)) { _ in settings(0) }
     }
 
     private func settings(_ number: Int) {
         guard !model.sample else { return }
-        page = number
-        showSettings = true
+        settingsPage = SettingsPage(id: number)
     }
 
     private var main: some View {
@@ -77,7 +76,7 @@ struct Dashboard: View {
 }
 
 extension TrackerModel {
-    var hasNotice: Bool { failure != nil || warning != nil || finished != nil || suggestion != nil }
+    var hasNotice: Bool { failure != nil || storageWarning != nil || warning != nil || finished != nil || suggestion != nil }
 }
 
 /// Problems and suggestions share one quiet strip above the content.
@@ -86,8 +85,12 @@ struct Notices: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if let message = model.failure ?? model.warning {
-                strip("exclamationmark.triangle", message) { EmptyView() }
+            if let message = model.failure ?? model.storageWarning ?? model.warning {
+                strip("exclamationmark.triangle", message) {
+                    if model.failure != nil && model.storageInitialized {
+                        Button("Retry") { model.retryStorage() }.buttonStyle(TrackerButton(filled: true))
+                    }
+                }
             }
             if let event = model.finished {
                 strip("checkmark.circle", event == .focus ? "Session complete. Take a break." : "Break complete.") {

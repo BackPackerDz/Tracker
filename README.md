@@ -5,7 +5,7 @@
 
 Tracker turns time spent in Mac apps and websites into a timeline you can assign to projects. See when you had uninterrupted time, compare weeks and review your day from the menu bar. Your history stays on your Mac. Tracker works without an account, camera or microphone.
 
-**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.8.1 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/Tracker-0.8.1-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.1) · [Build from source](#build-from-source)
+**[Visit the website](https://backpackerdz.github.io/Tracker/)** · [Download 0.8.2 for Apple silicon](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.2/Tracker-0.8.2-macOS-arm64.dmg) · [Release notes and checksum](https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.2) · [Build from source](#build-from-source)
 
 **Preview build.** The DMG contains a locally signed app without Apple notarization. Gatekeeper may block it. You can [build the app locally](#build-from-source) or wait for a notarized release.
 
@@ -15,16 +15,18 @@ Tracker turns time spent in Mac apps and websites into a timeline you can assign
 
 ## Install on your Mac
 
-The disk image requires an Apple silicon Mac running macOS 14 or later. To verify your download, save [SHA256SUMS.txt](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/SHA256SUMS.txt) beside the DMG and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
+The disk image requires an Apple silicon Mac running macOS 14 or later. To verify your download, save [SHA256SUMS.txt](https://github.com/BackPackerDz/Tracker/releases/download/v0.8.2/SHA256SUMS.txt) beside the DMG and run `shasum -a 256 -c SHA256SUMS.txt` in that folder.
 
 1. Quit any running copy of Tracker from its menu bar panel.
 2. Open the downloaded DMG and drag **Tracker** to **Applications**. If you're upgrading, replace your existing copy in its original folder.
 3. Eject the disk and launch Tracker. Your history, projects and settings stay on your Mac.
 
-### What's new in 0.8.1
+### What's new in 0.8.2
 
-- Locally signed builds now include the Apple Events entitlement for optional browser tracking. Choose which browsers to enable in **Settings → Privacy**.
-- **Clear history** also clears any legacy attention totals from experimental builds. Installing the update preserves your existing data.
+- **Safer exclusions.** Paste a web address into a domain rule to preview the hostname it will match. Tracker also interprets saved web addresses as hostnames. Replace any rule marked **Invalid domain**.
+- **More reliable tracking.** Tracker retries short database locks, resumes after a clock correction and waits for input when a break timer ends. Live updates usually change just the last entry, even in Week view.
+- **Browser coverage.** Local PDFs in normal Chrome and Brave windows count as browser time without saving the file path. Permission warnings stay visible in the dashboard and menu panel.
+- **More accurate reports.** Deep work respects local midnight after a time zone change. GitHub filenames no longer count as Linear branches. Facebook’s developer portal counts as development.
 
 ## Get started
 
@@ -32,11 +34,11 @@ The disk image requires an Apple silicon Mac running macOS 14 or later. To verif
 2. **Start tracking.** Use the play button, switch to another app for a few seconds, then return to Tracker. It ignores its own window. Press ⇧⌘T in Tracker to pause or resume.
 3. **Assign time.** Select a session or a clip on the timeline, then choose a project in the bar that appears. Drag across the timeline to select a whole stretch. Keys 1–5 assign the first five projects and Esc clears the selection. Gaps never count toward a project.
 4. **Automate future entries.** In Settings, create a rule for an app, domain, or window title keyword. Exclusions take precedence, followed by title, domain, and app matches. The newest rule wins within each category.
-5. **Take a break.** Start a focus or break timer from the sidebar or menu bar. Breaks pause tracking. Enable notifications if you want reminders while Tracker is in the background.
+5. **Take a break.** Start a focus or break timer from the sidebar or menu bar. When a break ends, tracking waits for your next input. Cancelling a break manually resumes an active tracker immediately. Enable notifications if you want reminders while Tracker is in the background.
 
 Closing the window keeps Tracker in the menu bar. Quitting stops tracking. Launches start paused by default. When upgrading, quit the previous copy before opening the new one. Your existing history, projects and tracking rules stay on this Mac.
 
-Since version 0.7, Tracker ignores late browser readings after an app switch. If two older entries overlap, reports count the shared time once and preserve the original records.
+If another process temporarily locks the database, keep Tracker open while it retries. Up to 300 unsaved intervals can wait in memory. Quitting before they are saved can lose those intervals. If tracking pauses with an error, resolve the storage issue, click **Retry** and restart tracking. Overlapping entries count once and the original records stay intact.
 
 ## Read your day
 
@@ -60,7 +62,7 @@ Choose **Settings → Tracking → Menu bar** to show active time, focused time,
 
 ## Understand your focus score
 
-Open **Insights** for a day or week. Hover over a chart bar to see durations. Each comparison uses the entire preceding day or week, even when the selected period is still in progress.
+Open **Insights** for a day or week. Hover over a chart bar to see durations. For today or the current week, Tracker compares the same amount of elapsed time in the previous period. Completed days and weeks use the full preceding period.
 
 ![Weekly insights with active time, focus, deep work, distractions and the change since the week before](docs/comparison.png)
 
@@ -109,7 +111,8 @@ The week view lines up your days on one time scale. Each row shows the focus wav
 ## Privacy
 
 - **Default capture** records app names, bundle identifiers, times and projects. Tracker never accesses your camera or microphone. It takes no screenshots and records no keystrokes. It pauses after five minutes of inactivity by default. The time before that threshold counts as active.
-- **Website tracking** is off by default and enabled per browser under **Privacy**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Tracker keeps the hostname and, if enabled, the Linear issue ID. Missing permissions or unavailable page metadata can leave gaps.
+- **Website tracking** is off by default and enabled per browser under **Privacy**. Chrome, Brave, Safari and Arc use macOS Automation. Firefox support is experimental and requires Accessibility. Tracker keeps the hostname and, if enabled, the Linear issue ID. Missing permissions or unavailable page metadata can leave gaps. In normal Chrome and Brave windows, local files and recognized internal pages count as browser time unless a window title exclusion could apply.
+- **Domain rules** apply to the hostname and its subdomains in browsers with website tracking enabled. For example, pasting `https://example.org/account` matches both `example.org` and `docs.example.org`. A new rule saves only the hostname. To exclude a browser regardless of its website settings, use an application rule.
 - **Private browsing** requires care. With domains enabled, Chrome and Brave skip non-normal windows. Safari, Firefox and Arc may include private sites. Leave domains off to record only the browser app or exclude that browser entirely.
 - **Window title rules** require Accessibility. Matching happens in memory. Tracker saves your keywords and discards window titles. The five supported browsers also require domain tracking for title rules.
 - **Local storage** uses SQLite at `~/Library/Application Support/Tracker/history.sqlite`. Tracker does not separately encrypt the database. Clearing activity keeps settings, including projects, rules, schedules and category corrections that can identify apps or domains.
@@ -121,8 +124,8 @@ Times are estimates. Tracker checks for app switches and samples the foreground 
 Use Xcode with Swift 5.10 or later. Build with Xcode 26 or later for on-device AI support. The Swift package has no external dependencies. Quit Tracker before installing. These commands install the tagged version into your own Applications folder without administrator access.
 
 ```sh
-git clone --depth 1 --branch v0.8.1 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.1 &&
-cd Tracker-0.8.1 && ./scripts/install.sh
+git clone --depth 1 --branch v0.8.2 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.2 &&
+cd Tracker-0.8.2 && ./scripts/install.sh
 ```
 
 Open `~/Applications/Tracker.app`. To build without installing, run `./scripts/build.sh` and open `build/Tracker.app`. Both paths build for the current Mac and sign locally. Open `Package.swift` in Xcode to work on the code. Use the bundled app for notifications, login items and optional browser access. See the [release guide](Support/RELEASING.md) for disk images and notarization.

@@ -36,11 +36,11 @@
     <section class="hero" aria-labelledby="headline">
       <div class="horizon" aria-hidden="true"><canvas></canvas></div>
       <div class="intro">
-        <a class="release" href="https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.1"><span></span>Tracker 0.8.1 &nbsp;·&nbsp; Free &amp; open source <span aria-hidden="true">›</span></a>
+        <a class="release" href="https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.2"><span></span>Tracker 0.8.2 &nbsp;·&nbsp; Free &amp; open source <span aria-hidden="true">›</span></a>
         <h1 id="headline">Your day, <em>in focus.</em></h1>
         <p>See where your time goes across apps and websites.<br> Your history stays on your Mac. No camera or microphone.</p>
         <div class="actions">
-          <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/Tracker-0.8.1-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download for Mac</a>
+          <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.2/Tracker-0.8.2-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download for Mac</a>
           <a class="secondary" href="#install">Installation guide <span aria-hidden="true">↓</span></a>
         </div>
         <p class="requirements">Apple silicon · macOS 14+ · <a href="#install">Preview without Apple notarization</a></p>
@@ -67,14 +67,14 @@
       <div>
         <p class="eyebrow">While you work</p>
         <h2>A quick look<br> between tasks.</h2>
-        <p>Click the time in your menu bar to see your day so far. Start a focus session, pause tracking or take a break without opening the dashboard.</p>
+        <p>Click the time in your menu bar to see your day so far. Start a focus session or take a break. When the break timer ends, tracking waits for your next input.</p>
         <dl>
           <dt>Group time by project</dt>
           <dd>Set rules for apps and domains, or assign a whole stretch of your timeline in one drag.</dd>
           <dt>Protect your focus</dt>
           <dd>Set daily goals and cover distracting sites during a focus timer. Allow a site for five minutes when you need it.</dd>
           <dt>Choose what to track</dt>
-          <dd>Website tracking, Linear issue IDs and calendar access are opt-in. History stays in a local database you control.</dd>
+          <dd>Website tracking, Linear issue IDs and calendar access are optional. Paste a web address into a rule to exclude the whole site and its subdomains.</dd>
         </dl>
       </div>
       <div class="showcase">
@@ -84,7 +84,7 @@
     </section>
     <section id="install" class="install section">
       <div class="wrap">
-        <p class="eyebrow">Install Tracker 0.8.1</p>
+        <p class="eyebrow">Install Tracker 0.8.2</p>
         <h2>Get started on your Mac.</h2>
         <p class="note"><strong>Preview build.</strong> The app is locally signed and has not been notarized by Apple. Gatekeeper may block it. You can build from source below or wait for a notarized release.</p>
         <div class="options">
@@ -97,19 +97,19 @@
               <li>Eject the disk and open Tracker. Start tracking or try the demo with sample data.</li>
             </ol>
             <div class="install-links">
-              <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/Tracker-0.8.1-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download DMG</a>
-              <a href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.1/SHA256SUMS.txt">SHA-256</a>
+              <a class="primary" href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.2/Tracker-0.8.2-macOS-arm64.dmg"><svg aria-hidden="true"><use href="#download"/></svg>Download DMG</a>
+              <a href="https://github.com/BackPackerDz/Tracker/releases/download/v0.8.2/SHA256SUMS.txt">SHA-256</a>
             </div>
           </article>
           <article id="source">
             <h3>Build from source</h3>
             <p>macOS 14+ · Xcode with Swift 5.10 or later</p>
             <p>Quit Tracker. Run these commands in Terminal to build the tagged release and install it in your own Applications folder. Open Tracker from there.</p>
-            <pre><code id="command">git clone --depth 1 --branch v0.8.1 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.1 &amp;&amp;
-cd Tracker-0.8.1 &amp;&amp; ./scripts/install.sh</code></pre>
+            <pre><code id="command">git clone --depth 1 --branch v0.8.2 https://github.com/BackPackerDz/Tracker.git Tracker-0.8.2 &amp;&amp;
+cd Tracker-0.8.2 &amp;&amp; ./scripts/install.sh</code></pre>
             <div class="install-links">
               <button id="copy" type="button" hidden>Copy commands</button>
-              <a href="https://github.com/BackPackerDz/Tracker/blob/v0.8.1/scripts/install.sh">Read the script</a>
+              <a href="https://github.com/BackPackerDz/Tracker/blob/v0.8.2/scripts/install.sh">Read the script</a>
             </div>
             <span id="copied" role="status"></span>
           </article>
@@ -119,6 +119,8 @@ cd Tracker-0.8.1 &amp;&amp; ./scripts/install.sh</code></pre>
     <section class="wrap section faq" id="faq">
       <div><p class="eyebrow">FAQ</p><h2>Before you start.</h2></div>
       <div>
+        <details><summary>What changed in 0.8.2?</summary><p>Tracker retries temporary database locks and recovers after clock corrections. Deep work follows local midnight when you travel. Local PDFs in normal Chrome and Brave windows count as browser time without saving their paths. <a href="https://github.com/BackPackerDz/Tracker/releases/tag/v0.8.2">Read the release notes</a>.</p></details>
+        <details><summary>How does Tracker compare my days?</summary><p>At noon, Insights compares today so far with the same elapsed time yesterday. The current week works the same way. Past days and weeks use the complete previous period.</p></details>
         <details><summary>Is Tracker free?</summary><p>Yes. Tracker is open source under the MIT license. You can use it without a subscription or account.</p></details>
         <details><summary>How does Tracker measure focus without a camera?</summary><p>Tracker estimates focus from time spent in apps and websites you classify as focused work. Uninterrupted stretches of 15 minutes or more count as deep work. You can adjust categories in Activity. Tracker never accesses your camera or microphone.</p></details>
         <details><summary>What does Tracker record?</summary><p>App names and identifiers, time intervals and projects. It pauses when you are idle. Optional website tracking saves hostnames. Optional Linear matching saves issue IDs. Tracker takes no screenshots and records no keystrokes. <a href="https://github.com/BackPackerDz/Tracker#privacy">Read the privacy details</a>.</p></details>

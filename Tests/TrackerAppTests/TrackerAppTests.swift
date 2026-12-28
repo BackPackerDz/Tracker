@@ -8,12 +8,12 @@ final class TrackerAppTests: XCTestCase {
     func testAppSwitchDuringBrowserCaptureKeepsNewestActivity() throws {
         var switchDuringRead: (() -> Void)?
         let editor = Activity(app: "Editor")
-        let model = TrackerModel(store: try History(path: ":memory:")) { _ in
+        let model = TrackerModel(store: try History(path: ":memory:"), activitySource: { _ in
             guard let activate = switchDuringRead else { return editor }
             switchDuringRead = nil
             activate()
             return Activity(app: "Chrome", domain: "github.com")
-        }
+        })
         switchDuringRead = {
             NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: nil)
         }

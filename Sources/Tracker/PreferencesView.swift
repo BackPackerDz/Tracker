@@ -172,12 +172,22 @@ struct PreferencesView: View {
         Text(text).font(.system(size: 12)).foregroundStyle(Ink.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
+    private var rulePattern: String? {
+        let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+        if field == .domain { return Rule.domainPattern(trimmed) }
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     @ViewBuilder private var rules: some View {
         Section {
             Picker("Match", selection: $field) {
                 ForEach(Rule.Field.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             TextField(field.label, text: $pattern, prompt: Text(field.example))
+            if field == .domain && !pattern.isEmpty {
+                if let host = rulePattern { note("Matches \(host) and its subdomains.") }
+                else { note("Enter a valid hostname or web address without credentials.") }
+            }
             Toggle("Exclude from tracking", isOn: $exclude)
             if !exclude {
                 HStack {
@@ -198,11 +208,12 @@ struct PreferencesView: View {
             HStack {
                 Spacer()
                 Button("Add rule") {
+                    guard let rulePattern else { return }
                     let target = exclude ? "" : model.addProject(cleanProject) ?? ""
-                    model.update { $0.rules.insert(Rule(field: field, pattern: pattern, project: target, exclude: exclude), at: 0) }
+                    model.update { $0.rules.insert(Rule(field: field, pattern: rulePattern, project: target, exclude: exclude), at: 0) }
                     pattern = ""
                     project = ""
-                }.disabled(pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (!exclude && cleanProject.isEmpty))
+                }.disabled(rulePattern == nil || (!exclude && cleanProject.isEmpty))
             }
         } header: { Text("New rule") } footer: {
             Text("Exclusions take priority, followed by window titles, domains and apps. Rules apply to future activity. Domains include their subdomains.")
@@ -216,7 +227,9 @@ struct PreferencesView: View {
                         note(rule.field.label)
                     }
                     Spacer()
-                    Text(rule.exclude ? "Excluded" : rule.project)
+                    if rule.field == .domain && Rule.domainPattern(rule.pattern) == nil {
+                        Text("Invalid domain. Replace this rule.").foregroundStyle(.orange)
+                    } else { Text(rule.exclude ? "Excluded" : rule.project) }
                     Button { model.update { $0.rules.removeAll(where: { $0.id == rule.id }) } } label: {
                         Image(systemName: "trash")
                     }.buttonStyle(.borderless).accessibilityLabel("Delete rule \(rule.pattern)")

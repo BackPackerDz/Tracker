@@ -49,9 +49,21 @@ public struct Rule: Identifiable, Codable, Equatable, Sendable {
 
     public init(field: Field, pattern: String, project: String = "", exclude: Bool = false) {
         self.field = field
-        self.pattern = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.pattern = field == .domain ? Self.domainPattern(trimmed) ?? trimmed : trimmed
         self.project = project
         self.exclude = exclude
+    }
+
+    /// Accept a hostname or pasted web address. Never turn user info into a rule.
+    public static func domainPattern(_ input: String) -> String? {
+        var value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.hasPrefix("*.") { value.removeFirst(2) }
+        guard !value.isEmpty, !value.contains("\\") else { return nil }
+        let address = value.contains("://") ? value : "https://" + value
+        guard let url = URL(string: address), url.user == nil, url.password == nil,
+              let host = Classification.domain(from: address) else { return nil }
+        return FocusPolicy.hostname(host, allowLocal: true)
     }
 
     func matches(_ activity: Activity, title: String?) -> Bool {
@@ -101,8 +113,12 @@ public struct Recorder {
 
     public mutating func observe(_ next: Activity?, at now: Date, idleFor: TimeInterval = 0,
                                  threshold: TimeInterval = 300) -> Block? {
-        // A delayed sample must never move the next interval's start backwards.
-        if let previous, now < previous { return nil }
+        // Reject late responses inside the sample window. A larger correction
+        // starts a new interval, without billing the discontinuity.
+        if let previous, now < previous {
+            guard previous.timeIntervalSince(now) > 12 else { return nil }
+            reset()
+        }
         let idle = idleFor >= threshold
         defer {
             current = idle ? nil : next

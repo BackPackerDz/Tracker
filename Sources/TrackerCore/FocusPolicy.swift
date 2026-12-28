@@ -5,9 +5,9 @@ public struct FocusPolicy {
 
     public init() {}
 
-    public static func hostname(_ input: String) -> String? {
+    public static func hostname(_ input: String, allowLocal: Bool = false) -> String? {
         let host = input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard host.count <= 253, host.contains("."),
+        guard host.count <= 253, allowLocal || host.contains("."),
               host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy({ label in
                   (1...63).contains(label.count) && label.first != "-" && label.last != "-" &&
                   label.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
